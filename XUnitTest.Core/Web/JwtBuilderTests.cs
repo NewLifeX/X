@@ -643,10 +643,18 @@ q9UU8I5mEovUf86QZ7kOBIjJwqnzD1omageEHWwHdBO6B+dFabmdT9POxg==
     {
         var jwt = new JwtBuilder { Secret = "1234567890" };
         var h = "eyJhbGciOiJIUzI1NiJ9";
-        var cases = new[] { "abc", "a.b.c", "!!!.@@@.###", h + ".!!!.xxx", h + ".e30.", h + ".e30.@@@" };
+        // RS256 头部配普通 HMAC 密钥：底层密码学库会因密钥不合法抛异常，同样必须按验证失败返回
+        var rsHeader = "{\"alg\":\"RS256\"}".GetBytes().ToUrlBase64();
+        var cases = new[]
+        {
+            "abc", "a.b.c", "!!!.@@@.###", h + ".!!!.xxx", h + ".e30.", h + ".e30.@@@",
+            // 三段均可通过宽松 Base64 解码，但内容不是 JSON，JSON 宿主会抛异常
+            "invalid.jwt.token", "aaa.bbb.ccc",
+            rsHeader + ".e30.AAAA",
+        };
         foreach (var token in cases)
         {
-            // Try 语义：非法 Base64 只应返回 false，不能抛 FormatException
+            // Try 语义：非法 Base64/JSON 或算法与密钥不配套，都只应返回 false，不能抛异常
             var rs = jwt.TryDecode(token, out var msg);
             Assert.False(rs);
             Assert.NotNull(msg);

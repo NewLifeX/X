@@ -162,7 +162,8 @@ public class JwtBuilder : IExtend
 
         TokenAlgorithm = null;
 
-        // 头部与载荷。Base64/UTF8 畸形一律按"格式不正确"处理：令牌来自调用方或攻击者，不能让异常穿透
+        // 头部与载荷。Base64/UTF8/JSON 畸形一律按"格式不正确"处理：令牌来自调用方或攻击者，不能让异常穿透。
+        // 不同 JSON 宿主与运行时抛出的异常类型并不一致（FastJson 抛 XException，System.Text.Json 抛 JsonException），故全量捕获
         IDictionary<String, Object?>? header;
         IDictionary<String, Object?>? body;
         try
@@ -170,7 +171,7 @@ public class JwtBuilder : IExtend
             header = ts[0].ToBase64().ToStr().DecodeJson();
             body = ts[1].ToBase64().ToStr().DecodeJson();
         }
-        catch (FormatException)
+        catch (Exception)
         {
             return null;
         }
@@ -292,7 +293,18 @@ public class JwtBuilder : IExtend
                 }
 
                 // 失败时给出具体消息，成功时保持 null（调用方约定）
-                var ok = dec(data, Secret, sig);
+                Boolean ok;
+                try
+                {
+                    ok = dec(data, Secret, sig);
+                }
+                catch (Exception)
+                {
+                    // 令牌声明的算法与当前密钥可能不配套（如 RS256 配普通 HMAC 串），底层密码学库会抛异常；
+                    // 算法由攻击者可控，Try 语义下按验证失败处理，不能让异常穿透
+                    message = L.T("Signature verification failed.");
+                    return false;
+                }
                 if (!ok) message = L.T("Signature verification failed.");
 
                 return ok;
