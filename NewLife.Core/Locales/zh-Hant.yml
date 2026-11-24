@@ -517,7 +517,7 @@
 "First installation time of the system, used as the Cookie encryption key.": "系統首次安裝時間，用作Cookie加密密鑰"
 "Core settings": "核心設定"
 "Global debugging. Enables XTrace.Debug.": "啟用全域除錯。XTrace.Debug"
-"Log level. Only logs at or above this level are output: All/Debug/Info/Warn/Error/Fatal. Default Info.": "日誌等級。只輸出大於等於該級別的日誌，All/Debug/Info/Warn/Error/Fatal，預設Info"
+"Log level. Only logs at or above this level are output: All/Debug/Info/Warn/Error/Fatal. Default Info.": "日誌等級。只輸出大於等於該級別的日誌，全部/偵錯/資訊/警告/錯誤/致命，預設資訊"
 "File log directory. Defaults to the Log subdirectory.": "檔案日誌目錄。預設Log子目錄"
 "Log file size limit (MB). Splits a new log file when exceeded. Default 10 MB; 0 means unlimited.": "日誌檔案上限（MB）。超過上限後拆分新日誌檔案，預設10MB，0表示不限制大小"
 "Log file backups. The oldest files are deleted when the count is exceeded. Cybersecurity law requires at least 6 months of logs. Default 200; 0 means unlimited.": "日誌檔案備份。超過備份數後，最舊的檔案將被刪除，網路安全法要求至少儲存6個月日誌，預設200，0表示不限制個數"
@@ -539,3 +539,11 @@
 "Auto GZip request body size. Applies to requests from HttpHelper/ApiHttpClient. Default 1024; 0 disables compression.": "自動啟用GZip壓縮的請求體大小。應用於HttpHelper/ApiHttpClient發起的請求，預設1024，用0表示不壓縮"
 "UI language. Values: zh-CN/zh-TW/en-US/es-ES/de-DE/ja-JP/fr-FR/pt-BR/ru-RU/ko-KR/ar-SA/bn-BD/cs-CZ/da-DK/el-GR/fa-IR/fi-FI/he-IL/hi-IN/hu-HU/id-ID/it-IT/ms-MY/nb-NO/nl-NL/pl-PL/ro-RO/sv-SE/th-TH/tr-TR/uk-UA/vi-VN. Empty follows the system; a supported language fixes the UI and log language regardless of request culture.": "介面語言。可選值：zh-CN/zh-TW/en-US/es-ES/de-DE/ja-JP/fr-FR/pt-BR/ru-RU/ko-KR/ar-SA/bn-BD/cs-CZ/da-DK/el-GR/fa-IR/fi-FI/he-IL/hi-IN/hu-HU/id-ID/it-IT/ms-MY/nb-NO/nl-NL/pl-PL/ro-RO/sv-SE/th-TH/tr-TR/uk-UA/vi-VN。留空跟隨系統；設定後固定介面與日誌語言，不再跟隨請求語言"
 "Default language. Values same as UI language. Empty follows the system; a supported language is used when the request has no supported language and as the log/config-comment language. Unlike UI language, it does not lock the UI.": "預設語言。可選值與介面語言相同。留空跟隨系統；填寫受支援的語言後，當要求沒有受支援的語言時使用它，並作為日誌與設定註解的語言。與介面語言不同，它不會鎖定介面。"
+
+# 日志等级
+"All": "全部"
+"Debug": "偵錯"
+"Info": "資訊"
+"Warn": "警告"
+"Fatal": "致命"
+"Off": "關閉"
