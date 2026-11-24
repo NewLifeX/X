@@ -514,7 +514,7 @@ public static class XTrace
             catch { }
 
             WriteLine("{0} v{1} Build {2:yyyy-MM-dd HH:mm:ss} {3}", asmx.Name, asmx.FileVersion, asmx.Compile, ver);
-            WriteLine("{0} {1}", asmx.Title, copyright);
+            WriteLine("{0} {1}", L.TLog(asmx.Title), copyright);
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using NewLife;
 using NewLife.Log;
@@ -42,6 +43,40 @@ public class XTraceTests
         });
 
         Assert.Null(ex);
+    }
+
+    [Fact(DisplayName = "版本信息：程序集标题按日志语言翻译")]
+    public void WriteVersion_LocalizesAssemblyTitle()
+    {
+        var originalLog = XTrace.Log;
+        var originalCulture = Localization.LogCulture;
+        var messages = new List<String>();
+
+        try
+        {
+            Localization.LogCulture = CultureInfo.GetCultureInfo("zh-Hans");
+            XTrace.Log = new CaptureLog(messages);
+
+            typeof(Localization).Assembly.WriteVersion();
+
+            Assert.Contains(messages, e => e.Contains("NewLife核心组件库"));
+            Assert.DoesNotContain(messages, e => e.Contains("NewLife Core Library"));
+        }
+        finally
+        {
+            Localization.LogCulture = originalCulture;
+            XTrace.Log = originalLog;
+        }
+    }
+
+    /// <summary>把日志按实际输出格式落地到列表，便于断言最终文本</summary>
+    private sealed class CaptureLog : Logger
+    {
+        private readonly List<String> _messages;
+
+        public CaptureLog(List<String> messages) => _messages = messages;
+
+        protected override void OnWrite(LogLevel level, String format, params Object?[] args) => _messages.Add(Format(format, args));
     }
 
     [Fact]
