@@ -14,7 +14,7 @@ namespace NewLife.SourceGenerator;
 /// <summary>配置模型生成器。扫描继承 <c>Config&lt;T&gt;</c> 的配置类，为配置模型类型生成静态成员读写委托注册，配置绑定时优先使用，避免反射与表达式编译</summary>
 /// <remarks>
 /// 标准用法 <c>class MyConfig : Config&lt;MyConfig&gt;</c>：沿继承链上溯查找 <c>NewLife.Configuration.Config&lt;T&gt;</c>，
-/// 为泛型参数类型与声明类本身生成成员访问。未命中的类型（含多级继承的上层派生类）保持原反射路径，行为不变。
+/// 为泛型参数类型与声明类本身生成成员访问。未命中的类型（含多级继承的上层派生类与标记 <c>[Obsolete]</c> 的类型）保持原反射路径，行为不变。
 /// </remarks>
 [Generator(LanguageNames.CSharp)]
 public sealed class ConfigModelGenerator : IIncrementalGenerator
@@ -46,6 +46,9 @@ public sealed class ConfigModelGenerator : IIncrementalGenerator
         if (context.SemanticModel.GetDeclaredSymbol((ClassDeclarationSyntax)context.Node, token) is not INamedTypeSymbol symbol)
             return ImmutableArray<String?>.Empty;
 
+        // 过时类型不再生成注册代码，避免生成代码引用过时成员产生 CS0618
+        if (IsObsolete(symbol)) return ImmutableArray<String?>.Empty;
+
         INamedTypeSymbol? configType = null;
         for (var current = symbol.BaseType; current != null; current = current.BaseType)
         {
@@ -61,7 +64,7 @@ public sealed class ConfigModelGenerator : IIncrementalGenerator
         var compilation = context.SemanticModel.Compilation;
 
         // 配置模型语义上的目标类型是 Config 的泛型参数；声明类自身也可能是实例类型（多级继承场景）
-        if (configType.TypeArguments[0] is INamedTypeSymbol model && !SymbolEqualityComparer.Default.Equals(model, symbol))
+        if (configType.TypeArguments[0] is INamedTypeSymbol model && !SymbolEqualityComparer.Default.Equals(model, symbol) && !IsObsolete(model))
             MemberLineBuilder.AddMembers(builder, model, compilation);
 
         MemberLineBuilder.AddMembers(builder, symbol, compilation);
@@ -74,6 +77,18 @@ public sealed class ConfigModelGenerator : IIncrementalGenerator
     {
         var definition = type.OriginalDefinition;
         return definition.MetadataName == "Config`1" && definition.ContainingNamespace.ToDisplayString() == "NewLife.Configuration";
+    }
+
+    // 判定类型是否标记 [Obsolete]，过时类型保持反射路径，不生成成员访问注册
+    private static Boolean IsObsolete(INamedTypeSymbol type)
+    {
+        foreach (var attribute in type.GetAttributes())
+        {
+            var attr = attribute.AttributeClass;
+            if (attr != null && attr.MetadataName == "ObsoleteAttribute" && attr.ContainingNamespace.ToDisplayString() == "System") return true;
+        }
+
+        return false;
     }
     #endregion
 

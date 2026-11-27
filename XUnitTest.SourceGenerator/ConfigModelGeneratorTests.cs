@@ -51,6 +51,18 @@ public class NotConfig
 {
     public String Value { get; set; } = "";
 }
+
+[Obsolete("=>MyConfig")]
+public class OldConfig : Config<OldConfig>
+{
+    public String Legacy { get; set; } = "";
+}
+
+[Obsolete("=>BaseSetting")]
+public class OldChildSetting : BaseSetting
+{
+    public String OldExtra { get; set; } = "";
+}
 """;
 
     private static readonly String FullSource = "using System;" + Environment.NewLine + "using NewLife.Configuration;" + Environment.NewLine + Stub + Environment.NewLine + Source;
@@ -78,8 +90,24 @@ public class NotConfig
         Assert.Contains("\"Extra\"", text);
         Assert.Contains("((global::ChildSetting)o).Name", text);
 
-        // 非配置类不生成
+        // 非配置类与过时配置类不生成
         Assert.DoesNotContain("NotConfig", text);
+        Assert.DoesNotContain("OldConfig", text);
+        Assert.DoesNotContain("OldChildSetting", text);
+    }
+
+    /// <summary>过时配置类跳过生成，生成代码不再引用过时成员</summary>
+    [Fact(DisplayName = "过时配置类跳过生成且不产生过时告警")]
+    public void SkipObsoleteConfig()
+    {
+        var (compilation, result) = GeneratorTestHost.RunWithSymbols(new ConfigModelGenerator(), FullSource, ["NET5_0_OR_GREATER"]);
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+
+        Assert.DoesNotContain("OldConfig", text);
+        Assert.DoesNotContain("OldChildSetting", text);
+
+        var obsoleteWarnings = compilation.GetDiagnostics().Where(e => e.Id == "CS0618").ToList();
+        Assert.Empty(obsoleteWarnings);
     }
 
     /// <summary>生成产物与用户代码一起编译无错误</summary>
