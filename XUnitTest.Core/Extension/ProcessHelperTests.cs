@@ -480,7 +480,7 @@ public class ProcessHelperTests
 
         // RunNew 采用异步输出事件，返回时事件可能尚未派发完毕，短暂等待后断言
         var end = Runtime.TickCount64 + 5_000;
-        while (lines.IsEmpty && Runtime.TickCount64 < end) Thread.Sleep(50);
+        while (!lines.Any(e => e != null && e.Contains("hello_runnew")) && Runtime.TickCount64 < end) Thread.Sleep(50);
 
         Assert.Contains(lines, e => e != null && e.Contains("hello_runnew"));
     }

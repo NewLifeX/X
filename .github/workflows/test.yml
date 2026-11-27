@@ -210,6 +210,7 @@ jobs:
             dotnet: |
               8.x
               10.x
+              11.x
             runsettings: test.ci.macos.runsettings
             experimental: true
           - name: Core-net10.0-osx-x64
@@ -296,7 +297,9 @@ jobs:
           set -e
           apk add --no-cache bash curl icu-libs icu-data-full krb5-libs libgcc libstdc++ tzdata >/dev/null
           curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-          bash /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/share/dotnet >/dev/null
+          # SDK 11 用于评估项目中的 net11.0 目标；单测运行仍需要 net10.0 runtime
+          bash /tmp/dotnet-install.sh --channel 11.0 --install-dir /usr/share/dotnet >/dev/null
+          bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir /usr/share/dotnet >/dev/null
           ln -s /usr/share/dotnet/dotnet /usr/bin/dotnet
           export DOTNET_CLI_TELEMETRY_OPTOUT=1
           dotnet test XUnitTest.Core/XUnitTest.Core.csproj -f net10.0 -c Release --nologo -s test.ci.runsettings

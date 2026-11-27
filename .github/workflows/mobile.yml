@@ -138,7 +138,8 @@ jobs:
         # iOS SDK 版本必须与 Xcode 主次版本严格一致：默认 workload set 的 iOS 27 需要 Xcode 27，
         # 这里固定到 Xcode 26.6 对应的 workload set（10.0.400.1 → iOS 26.5.10315）。
         # workload set 版本必须是 4 段（SDK 版本 + workload 补丁），写成 10.400.1 会被解析成其他包而报找不到
-        run: dotnet workload install ios --version 10.0.400.1 || sudo dotnet workload install ios --version 10.0.400.1
+        # 跳过广告清单更新，避免 runner 上不同 SDK 主版本的 manifest 冲突
+        run: dotnet workload install ios --version 10.0.400.1 --skip-manifest-update || sudo dotnet workload install ios --version 10.0.400.1 --skip-manifest-update
       - name: Run iOS smoke
         run: bash ./Samples/Mobile.iOS/run-ios.sh
       - name: Upload iOS artifacts
