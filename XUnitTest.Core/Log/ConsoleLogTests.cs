@@ -206,7 +206,10 @@ public class ConsoleLogTests
         list.ForEach(t => t.Start());
         list.ForEach(t => t.Join());
 
-        var text = writer.WaitFor($"t{threads - 1}-{count - 1}");
+        // 线程编号最大的那条不保证最后入队（线程调度可能让 t3 先写完），
+        // 全部线程结束后再补写一条哨兵日志；队列先进先出，哨兵写出时前面的日志必定已全部写出
+        log.Info("all-written");
+        var text = writer.WaitFor("all-written");
         for (var i = 0; i < threads; i++)
         {
             for (var j = 0; j < count; j++)
