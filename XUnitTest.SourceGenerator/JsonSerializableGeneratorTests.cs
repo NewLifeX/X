@@ -57,6 +57,67 @@ public class DerivedModel : BaseModel
 }
 """;
 
+    // 派生类遮蔽基类同名成员：方法/静态/非公开/不可生成/过时成员都会遮蔽，生成代码不得回退到基类同名成员
+    private const String HiddenSource = """
+[JsonSerializable(typeof(HiddenDerived))]
+public partial class HiddenContext { }
+
+public class HiddenBase
+{
+    public Int32 Count { get; set; }
+    public String Name { get; set; } = "";
+    public String Note { get; set; } = "";
+    public String Code { get; set; } = "";
+    public String Size { get; set; } = "";
+}
+
+public class HiddenDerived : HiddenBase
+{
+    // 元组类型不可生成，但同样遮蔽基类 Name
+    public new (Int32, String) Name { get; set; }
+
+    // 过时成员遮蔽：回退到基类会重新引入 CS0618
+    [Obsolete("=>Note")]
+    public new String Note { get; set; } = "";
+
+    // 方法遮蔽：实例访问会解析到方法组
+    public new void Code() { }
+
+    // 静态成员遮蔽：实例访问报 CS0176
+    public static new String Size { get; set; } = "";
+}
+
+[JsonSerializable(typeof(IndexerDerived))]
+public partial class IndexerContext { }
+
+public class IndexerBase
+{
+    public String Item { get; set; } = "";
+}
+
+public class IndexerDerived : IndexerBase
+{
+    // 索引器不参与按名查找，基类 Item 属性仍可正常生成
+    public String this[Int32 index] => "";
+}
+""";
+
+    // 成员类型（含泛型参数）过时：生成代码引用会产生 CS0618，应保持反射路径
+    private const String ObsoleteTypeSource = """
+[JsonSerializable(typeof(ObsoleteTypeModel))]
+public partial class ObsoleteTypeContext { }
+
+[Obsolete("旧类型")]
+public class OldValue { }
+
+public class ObsoleteTypeModel
+{
+    public OldValue? Legacy { get; set; }
+    public System.Collections.Generic.List<OldValue>? Items { get; set; }
+    public Int32 Count { get; set; }
+}
+""";
+
     private static readonly String FullSource = "using System;" + Environment.NewLine + "using System.Text.Json.Serialization;" + Environment.NewLine + Stub + Environment.NewLine + Source;
     private static readonly MetadataReference[] ExtraRefs = [];
     #endregion
@@ -108,6 +169,48 @@ public class DerivedModel : BaseModel
         var errors = compilation.GetDiagnostics().Where(e => e.Severity == DiagnosticSeverity.Error).ToList();
 
         Assert.True(errors.Count == 0, String.Join(Environment.NewLine, errors.Select(e => e.ToString())));
+    }
+
+    /// <summary>派生类遮蔽基类同名成员时，不得回退生成引用被遮蔽成员的代码</summary>
+    [Fact(DisplayName = "派生类遮蔽的基类同名成员不生成")]
+    public void SkipHiddenBaseMembers()
+    {
+        var source = "using System;" + Environment.NewLine + "using System.Text.Json.Serialization;" + Environment.NewLine + Stub + Environment.NewLine + HiddenSource;
+        var (compilation, result) = GeneratorTestHost.RunWithSymbols(new JsonSerializableGenerator(), source, ["NET5_0_OR_GREATER"], ExtraRefs);
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+
+        // 未被遮蔽的基类成员照常生成；索引器不遮蔽基类同名属性
+        Assert.Contains("\"Count\"", text);
+        Assert.Contains("\"Item\"", text);
+
+        // 被方法/静态/元组/过时成员遮蔽的基类同名成员不生成
+        Assert.DoesNotContain("\"Name\"", text);
+        Assert.DoesNotContain("\"Note\"", text);
+        Assert.DoesNotContain("\"Code\"", text);
+        Assert.DoesNotContain("\"Size\"", text);
+
+        var errors = compilation.GetDiagnostics().Where(e => e.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, String.Join(Environment.NewLine, errors.Select(e => e.ToString())));
+        Assert.DoesNotContain(compilation.GetDiagnostics(), e => e.Id is "CS0618" or "CS0176" or "CS0122");
+    }
+
+    /// <summary>成员类型过时（含泛型参数）时不生成，避免生成代码引入 CS0618</summary>
+    [Fact(DisplayName = "过时成员类型不生成")]
+    public void SkipObsoleteMemberType()
+    {
+        var source = "using System;" + Environment.NewLine + "using System.Text.Json.Serialization;" + Environment.NewLine + Stub + Environment.NewLine + ObsoleteTypeSource;
+        var (compilation, result) = GeneratorTestHost.RunWithSymbols(new JsonSerializableGenerator(), source, ["NET5_0_OR_GREATER"], ExtraRefs);
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+
+        Assert.DoesNotContain("\"Legacy\"", text);
+        Assert.DoesNotContain("\"Items\"", text);
+        Assert.Contains("\"Count\"", text);
+
+        // 生成文件不得新增过时告警（用户源码自身的 CS0618 与本生成器无关）
+        var generatedWarnings = compilation.GetDiagnostics()
+            .Where(e => e.Id == "CS0618" && e.Location.SourceTree?.FilePath.Contains("JsonMemberRegistrar") == true)
+            .ToList();
+        Assert.Empty(generatedWarnings);
     }
 
     /// <summary>低版本目标（无 NET5_0_OR_GREATER 符号）不生成</summary>

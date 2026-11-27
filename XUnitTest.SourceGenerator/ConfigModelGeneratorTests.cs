@@ -35,6 +35,9 @@ public class MyConfig : Config<MyConfig>
 {
     public String Host { get; set; } = "";
     public Int32 Port { get; set; }
+
+    [Obsolete("=>Host")]
+    public String LegacyHost { get; set; } = "";
 }
 
 public class BaseSetting : Config<BaseSetting>
@@ -84,6 +87,9 @@ public class OldChildSetting : BaseSetting
         Assert.Contains("\"Host\"", text);
         Assert.Contains("\"Port\"", text);
 
+        // 过时成员不生成
+        Assert.DoesNotContain("\"LegacyHost\"", text);
+
         // 多级继承：泛型参数类型与声明类都生成，声明类含继承成员
         Assert.Contains("typeof(global::BaseSetting)", text);
         Assert.Contains("typeof(global::ChildSetting)", text);
@@ -105,6 +111,7 @@ public class OldChildSetting : BaseSetting
 
         Assert.DoesNotContain("OldConfig", text);
         Assert.DoesNotContain("OldChildSetting", text);
+        Assert.DoesNotContain("\"LegacyHost\"", text);
 
         var obsoleteWarnings = compilation.GetDiagnostics().Where(e => e.Id == "CS0618").ToList();
         Assert.Empty(obsoleteWarnings);

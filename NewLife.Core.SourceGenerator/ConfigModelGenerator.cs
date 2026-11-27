@@ -79,16 +79,39 @@ public sealed class ConfigModelGenerator : IIncrementalGenerator
         return definition.MetadataName == "Config`1" && definition.ContainingNamespace.ToDisplayString() == "NewLife.Configuration";
     }
 
-    // 判定类型是否标记 [Obsolete]，过时类型保持反射路径，不生成成员访问注册
-    private static Boolean IsObsolete(INamedTypeSymbol type)
+    // 判定符号是否标记 [Obsolete]，过时类型与成员保持反射路径，不生成访问代码
+    internal static Boolean IsObsolete(ISymbol symbol)
     {
-        foreach (var attribute in type.GetAttributes())
+        foreach (var attribute in symbol.GetAttributes())
         {
             var attr = attribute.AttributeClass;
             if (attr != null && attr.MetadataName == "ObsoleteAttribute" && attr.ContainingNamespace.ToDisplayString() == "System") return true;
         }
 
         return false;
+    }
+
+    // 类型本身或泛型参数/数组元素/嵌套容器为过时类型：生成代码一旦引用就会产生 CS0618
+    internal static Boolean IsObsoleteType(ITypeSymbol type)
+    {
+        switch (type)
+        {
+            case IArrayTypeSymbol array:
+                return IsObsoleteType(array.ElementType);
+            case IPointerTypeSymbol pointer:
+                return IsObsoleteType(pointer.PointedAtType);
+            case INamedTypeSymbol named:
+                if (IsObsolete(named)) return true;
+                if (named.ContainingType != null && IsObsoleteType(named.ContainingType)) return true;
+
+                foreach (var argument in named.TypeArguments)
+                {
+                    if (IsObsoleteType(argument)) return true;
+                }
+                return false;
+            default:
+                return false;
+        }
     }
     #endregion
 
