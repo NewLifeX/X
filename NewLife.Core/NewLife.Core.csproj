@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk" ToolsVersion="Current">
   <PropertyGroup>
-    <TargetFrameworks>net45;net461;net462;netstandard2.0;netstandard2.1;net6.0;net6.0-windows;net8.0;net8.0-windows;net10.0;net10.0-windows;net11.0;net11.0-windows</TargetFrameworks>
+    <!-- net11 目标需要 SDK 11 及以上才能解析；移动端冒烟固定在 SDK 10.0.4xx（Xcode 26 只匹配 iOS 26.5 workload），
+         旧 SDK 下自动裁剪，避免还原引用本工程时 NETSDK1045 -->
+    <TargetFrameworks>net45;net461;net462;netstandard2.0;netstandard2.1;net6.0;net6.0-windows;net8.0;net8.0-windows;net10.0;net10.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition="'$(NETCoreSdkVersion)' == '' Or $([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '11.0.0'))">$(TargetFrameworks);net11.0;net11.0-windows</TargetFrameworks>
     <AssemblyName>NewLife.Core</AssemblyName>
     <RootNamespace>NewLife</RootNamespace>
     <AssemblyTitle>NewLife Core Library</AssemblyTitle>
