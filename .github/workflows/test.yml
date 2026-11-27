@@ -217,7 +217,10 @@ jobs:
             os: macos-15-intel
             project: XUnitTest.Core/XUnitTest.Core.csproj
             framework: net10.0
-            dotnet: 10.x
+            # 与 net8 leg 一致补装 11.x：工程含 net11.0 目标，仅装 10.x 时还原报 NETSDK1045
+            dotnet: |
+              10.x
+              11.x
             runsettings: test.ci.macos.runsettings
             experimental: true
           # Windows arm64：观察期
