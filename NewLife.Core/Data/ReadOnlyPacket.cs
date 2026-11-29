@@ -35,7 +35,8 @@ public readonly record struct ReadOnlyPacket : IPacket
     public Int32 Total => _length;
 
     /// <summary>空数据包</summary>
-    public static ReadOnlyPacket Empty { get; } = new([]);
+    /// <remarks>不能写成 new([])：集合表达式会优先匹配 ArraySegment&lt;Byte&gt; 构造，而 .NET Framework/Mono 下 ArraySegment&lt;Byte&gt;.Empty 的 Array 为 null，静态构造直接抛 ArgumentNullException</remarks>
+    public static ReadOnlyPacket Empty { get; } = new(new Byte[0]);
     #endregion
 
     #region 索引
@@ -77,7 +78,7 @@ public readonly record struct ReadOnlyPacket : IPacket
 
     /// <summary>从数组段实例化只读数据包</summary>
     /// <param name="segment">数组段</param>
-    public ReadOnlyPacket(ArraySegment<Byte> segment) : this(segment.Array!, segment.Offset, segment.Count) { }
+    public ReadOnlyPacket(ArraySegment<Byte> segment) : this(segment.Array ?? new Byte[0], segment.Offset, segment.Count) { }
 
     /// <summary>从 IPacket 创建只读副本</summary>
     /// <param name="packet">源数据包</param>

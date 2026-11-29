@@ -31,7 +31,8 @@ public record struct ArrayPacket : IPacket
     public readonly Int32 Total => Length + (Next?.Total ?? 0);
 
     /// <summary>空数组</summary>
-    public static readonly ArrayPacket Empty = new([]);
+    /// <remarks>不能写成 new([])：集合表达式会优先匹配 ArraySegment&lt;Byte&gt; 构造，而 .NET Framework/Mono 下 ArraySegment&lt;Byte&gt;.Empty 的 Array 为 null，静态构造直接抛 ArgumentNullException</remarks>
+    public static readonly ArrayPacket Empty = new(new Byte[0]);
     #endregion
 
     #region 索引
@@ -139,7 +140,7 @@ public record struct ArrayPacket : IPacket
 
     /// <summary>从数据段实例化数据包</summary>
     /// <param name="segment"></param>
-    public ArrayPacket(ArraySegment<Byte> segment) : this(segment.Array!, segment.Offset, segment.Count) { }
+    public ArrayPacket(ArraySegment<Byte> segment) : this(segment.Array ?? new Byte[0], segment.Offset, segment.Count) { }
     #endregion
 
     /// <summary>获取分片包。在管理权生命周期内短暂使用</summary>
