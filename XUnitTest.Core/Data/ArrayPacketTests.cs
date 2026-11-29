@@ -58,6 +58,17 @@ public class ArrayPacketTests
     }
 
     [Fact]
+    [DisplayName("构造_默认ArraySegment_视为空包")]
+    public void Ctor_DefaultArraySegment_Empty()
+    {
+        // default(ArraySegment<Byte>) 的 Array 为 null，.NET Framework/Mono 下尤其常见
+        var pk = new ArrayPacket(default(ArraySegment<Byte>));
+
+        Assert.Equal(0, pk.Length);
+        Assert.Empty(pk.Buffer);
+    }
+
+    [Fact]
     public void CtorTest()
     {
         var buf = "Stone".GetBytes();

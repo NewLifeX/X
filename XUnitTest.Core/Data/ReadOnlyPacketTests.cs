@@ -87,6 +87,17 @@ public class ReadOnlyPacketTests
     }
 
     [Fact]
+    [DisplayName("只读包_默认ArraySegment_视为空包")]
+    public void Ctor_DefaultSegment_Empty()
+    {
+        // default(ArraySegment<Byte>) 的 Array 为 null，.NET Framework/Mono 下尤其常见
+        var pk = new ReadOnlyPacket(default(ArraySegment<Byte>));
+
+        Assert.Equal(0, pk.Length);
+        Assert.Empty(pk.Buffer);
+    }
+
+    [Fact]
     [DisplayName("只读包_从数据包构造_复制数据且与源独立")]
     public void Ctor_FromPacket_Copies()
     {
