@@ -92,8 +92,8 @@ dotnet run
 | [运行时信息Runtime](https://newlifex.com/core/runtime) | 提供简单方法获取应用运行时信息，便于调试诊断。 |
 | [可销毁DisposeBase](https://newlifex.com/core/disposebase) | 提供标准的资源释放模式，有效防止内存和资源泄漏。 |
 | [反射扩展Reflect](https://newlifex.com/core/reflect) | 高性能反射工具，快速进行对象成员的读写操作。 |
-| [经纬度哈希GeoHash](https://newlifex.com/core/geo_hash) | 将经纬度编码为字符串，用于附近位置搜索。 |
 | [安全扩展SecurityHelper](https://newlifex.com/core/security_helper) | 集成RSA/AES/DES/MD5等多种加解密，简化安全操作。 |
+| [经纬度哈希GeoHash](https://newlifex.com/core/geo_hash) | 将经纬度编码为字符串，用于附近位置搜索。 |
 
 </details>
 
@@ -230,7 +230,7 @@ dotnet run
 
 </details>
 
-> RPC 通信（ApiServer/ApiClient）已移至 [NewLife.Remoting](https://www.nuget.org/packages/NewLife.Remoting)。
+> RPC 通信（`ApiServer`/`ApiClient`）已移至 [NewLife.Remoting](https://www.nuget.org/packages/NewLife.Remoting)。
 
 ## 生态版图
 
@@ -337,7 +337,7 @@ dotnet test XUnitTest.Core -c Release
 
 ### 发版
 
-推送 `v` 前缀 tag（如 `v12.0.2026.1024`）触发 `.github/workflows/publish.yml`。工作流完成打包后同时发布到 NuGet.org 与 GitHub Packages，并创建同名 GitHub Release（说明取自 `ChangeLog.md` 对应段落，资产含 nupkg/snupkg）；手工触发工作流只发包，不创建 Release。
+推送 `v` 前缀 tag（如 `v12.1.2026.1201`）触发 `.github/workflows/publish.yml`。工作流完成打包后同时发布到 NuGet.org 与 GitHub Packages，并创建同名 GitHub Release（说明取自 `ChangeLog.md` 对应段落，资产含 nupkg/snupkg）；手工触发工作流只发包，不创建 Release。
 
 ### 研发过程文档
 

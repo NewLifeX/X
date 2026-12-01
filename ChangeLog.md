@@ -1,5 +1,80 @@
 # NewLife.Core 版本更新记录
 
+## v12.1.2026.1201 (2026-12-01)
+
+### 新增功能
+#### 目标框架与 NativeAOT
+- **net11.0 目标**：新增 net11.0/net11.0-windows，单包覆盖 net45 至 net11.0 共 13 个目标框架；net11 目标按编译 SDK 版本自动裁剪，旧 SDK 引用不再报 NETSDK1045；条件依赖走 11.0 版本线，测试宿主、CI 矩阵与文档同步
+- **AOT 配置与反射边界**：`Config<TConfig>` 泛型实参补齐保留注解，NativeAOT 下配置绑定不再读出空模型；`AssemblyX` 的引用程序集、调用程序集与仅反射加载在 AOT 下降级为空值，插件扫描不再抛 `PlatformNotSupportedException`；事件总线工厂补齐泛型保留注解
+- **AOT 注解治理**：94 处内联标志组合收敛为 `Dam` 语义预设，40 处抑制备注收敛为 `AotReason` 常量，新增 `check-aot-annotations.ps1` 静态检查脚本；`SpanSerializer` 反序列化注解收窄为公开无参构造
+
+#### 多语言本地化
+- **默认语言**：新增 `Setting.DefaultLanguage` 作为界面与日志的兜底语言，请求语言优先；环境变量 `Language`/`DefaultLanguage` 优先于配置文件，Linux 上精确大小写读取避开 `LANGUAGE`
+- **日志语言解析**：日志语言按 `Localization.LogCulture`、`Language`、`DefaultLanguage`、启动快照依次解析，不再随请求语言混杂；`DefaultLanguage` 只做兜底，不锁定界面
+- **词表裁剪**：`NewLifeLocalizationLanguages` 白名单只编译指定语言，其余回退英文原文；本地源码构建与 NuGet props 行为一致，`GetLanguageOptions` 只返回真正含词表的语言
+- **词表扩展**：内置词条增至 543 条，补齐日志等级枚举、下载/重定向/加解密异常与启动版本横幅；`GetCultureKeyOf` 不再创建 `CultureInfo`，无 ICU（InvariantGlobalization）环境同样可用
+- **语言变体**：覆盖表按完整语言名分别保存，pt-PT 与 pt-BR 各自保留译文；`SetLanguage`/`SetDefaultLanguage` 只接受有词表的语言
+
+#### HTTP 与下载
+- **HttpDownloadOptions**：新增分阶段下载重载，支持响应头/响应体分段超时、进度回调、哈希校验、缓冲区大小与 Content-Disposition 文件名；无进度与完整性要求时保持流复制快路径
+- **下载重试**：`RetryCount`/`RetryDelay` 对网络、超时与 IO 异常按尝试次数线性延迟重试；`ClientFactory` 在重试时创建新客户端以强制新建连接；调用方取消不重试
+- **请求头与证书**：`HttpHelper.GetString` 的附加请求头改挂当次请求，名称或值含 CR/LF 直接拒绝；.NET Framework 证书忽略改用 `WebRequestHandler` 实例级回调，不再关闭整个进程的 HTTPS 校验
+- **TinyHttpClient**：重定向 5 次后仍为 3xx 时抛 `InvalidDataException` 并释放响应体；连接复用与断连判断改为（方案, 主机, 端口）三元组
+- **令牌隔离**：Bearer 令牌只发给已配置的同源服务地址，第三方绝对地址与协议相对地址不再携带
+- **错误信封**：`ApiException` 通过 `Data["response"]` 保留原始响应，调用方可读取 serverTime 等服务端字段
+
+#### 安全与加解密
+- **完整性加解密**：新增 `EncryptSafe`/`DecryptSafe`，随机 IV + 密文 + HMAC-SHA256，解密先验后解；旧 `Encrypt`/`Decrypt` 保持兼容
+- **TLS 严格校验**：`TcpSession.ValidateServerCertificate` 开启后按系统信任链校验，过期、主机名不符与不受信根一律拒绝
+- **升级与 JWT**：升级包缓存已存在时也校验哈希，不符则删除重下；`JwtBuilder` 解码异常不再穿透
+
+#### 日志与诊断
+- **控制台配色**：重建线程配色，ANSI 256 色取 12 色、16 色降级取 6 色，深色背景对比度不低于 5.9:1、两两色差 ΔE 不小于 25；取色改为先到先得映射，线程编号空洞不再撞色
+- **终端能力探测**：支持 `NO_COLOR`/`FORCE_COLOR`/`TERM=dumb` 与虚拟终端探测，不支持时自动降级；警告/错误/致命按级别整行着色
+- **初始化稳定性**：打破日志与配置的静态初始化死锁；日志等级读取改用已初始化配置，消除配置写入递归导致的栈溢出
+- **异常文本**：`WriteLogEventArgs.ToString` 不再把异常文本累加回 `Message`，同一对象多次格式化不再重复
+- **版本横幅**：启动横幅中的程序集标题按日志语言翻译
+
+#### 序列化与字符串
+- **JsonParser 快速路径**：标准 JSON 走无 Token 状态的递归下降，字符串单趟扫描、数字直接解析、小数组经 `ArrayPool` 暂存；注释、未加引号键、尾随逗号等非标准语法回退原解析器，行为不变
+- **Json 配置**：单元素数组保存后不再被改写成对象（#187）；数字与布尔按原生类型写出，键名风格不一致时告警（#188）
+- **JsonReader**：精确匹配未命中时，按属性名与序列化名称大小写不敏感回退，精确匹配仍优先
+- **字符串扩展**：`TrimPrefix`/`TrimSuffix`/`CombinePath` 与 `EqualIgnoreCase`/`StartsWithIgnoreCase`/`EndsWithIgnoreCase` 新增单值重载；重复裁剪只分配一次结果串
+
+#### 网络与数据包
+- **UDP 发送**：`UdpHelper.Send(Stream)` 只在读到 0 字节时结束，短读不再丢后半段；任意目标发送统一为 `UdpServer.SendTo`，广播/组播回复来源设备改用该入口
+- **UDP 会话**：接收事件远程地址取数据报真实来源，广播发现可区分回应设备；生命周期日志降级为调试级；内核未提供 `MemAvailable` 时用 `FreeMemory` 兜底
+- **数据包**：`OwnerPacket.Slice` 跨段构建失败时归还已取引用；`ArrayPacket.Empty` 修复 Mono 下静态构造异常
+- **对象池与缓存**：`Pool.Init` 并发 `Clear` 不再返回 null；`MemoryCache.Inc(Double)` 正确切换浮点缓存；`RemoveNotAlive` 按实际删除数扣减计数
+- **IManageUser**：新增 `Id`，`ID` 保留为过时别名
+
+#### 源生成器
+- **过时与遮蔽**：成员访问生成跳过 `[Obsolete]` 类型、成员与成员类型；派生类同名成员遮蔽基类时不再回退生成；索引器不参与按名查找
+
+### 性能
+- JsonParser 标准 JSON 快速路径：行数组分配约 -21%，小数组按实际数量一次创建
+- 字符串裁剪与路径合并单值重载：每次调用少分配 32 B，TrimSuffix 49.4→26.3 ns、CombinePath 39.9→22.3 ns；重复裁剪 224 B/126 ns 降至 24 B/23 ns
+- 忽略大小写比较单值重载：每次调用 32 B 分配降为 0，耗时约降 45%
+
+### Bug 修复
+- **[fix]** 日志与配置：静态初始化死锁、配置写入递归栈溢出、异常文本随格式化累积、版本横幅标题未翻译
+- **[fix]** 配置：Json 单元素数组被改写为对象（#187）、值类型被字符串化（#188）、数组置空残留旧值、语言变体覆盖互相干扰
+- **[fix]** HTTP：请求头跨请求污染与 CR/LF 注入、重定向耗尽返回已释放响应、同主机跨端口复用旧连接、第三方地址泄露令牌、升级包缓存未校验哈希
+- **[fix]** 归档与二进制：解压路径越界（`../`、绝对路径与 `C:\dest2` 前缀漏洞）与条目大小防护（默认 2GB）、tar 写入异常释放文件句柄；二进制定长/变长读取遇到残缺数据返回失败
+- **[fix]** 网络与数据包：UDP 广播会话远程地址错误、`OwnerPacket.Slice` 失败未归还引用、`ArrayPacket` 空包在 Mono 下静态构造异常
+- **[fix]** 其他：对象池并发返回 null、MemoryCache 浮点累加与计数并发、JwtBuilder 异常穿透、源生成器引用过时符号、`JsonReader` 序列化名称大小写不兼容
+
+### 测试与质量
+- 新增下载分阶段/重试、TinyHttpClient 跳转、请求头隔离、HTTP 请求语言、UDP 广播来源、升级哈希、二进制残缺、对象池并发、Tar 路径与大小、JsonParser 等回归用例
+- 全量 13 个测试宿主通过：Core 各宿主 3746/3755 例、Net6 2734/2743 例、Compat 45 例、SourceGenerator 36 例，0 失败
+
+### 文档与协作
+- CI：actions 主版本升级、Android 冒烟切 JDK 21、Core-net8.0-linux-x64 恢复全量用例、源生成器单值多目标消除 CS2012
+- NuGet 发布迁移到 Trusted Publishing（OIDC）
+- README 生态版图重整为 8 层 44 项；补充 AOT 兼容性、JSON、日志、字符串扩展与配置提供者文档
+
+---
+
 ## v12.0.2026.1024 (2026-10-24)
 
 ### 破坏性变更（升级须知）

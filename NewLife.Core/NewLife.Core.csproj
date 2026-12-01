@@ -10,7 +10,7 @@
     <Description>Core library of the NewLife framework: logging (file/network), configuration (XML/JSON/HTTP), cache (memory/distributed), networking (TCP/UDP/HTTP/WebSocket), serialization (binary/XML/JSON), APM tracing, IoC container, actor model, timer scheduler and plugin framework. NativeAOT-ready, with built-in runtime localization; targets 13 frameworks from .NET Framework 4.5 to .NET 11.0.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 NewLife</Copyright>
-    <VersionPrefix>12.0</VersionPrefix>
+    <VersionPrefix>12.1</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -36,7 +36,7 @@
     <RepositoryUrl>https://github.com/NewLifeX/X</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>新生命团队;X组件;NewLife;AOT;NativeAOT;本地化;$(AssemblyName)</PackageTags>
-    <PackageReleaseNotes>内置 31 种语言、269 条运行时消息，异常/日志/配置注释按 UI 语言本地化，英文为源文与兜底；新增 AOT 源生成器（DI/JSON/配置/HTTP 分发）与 31 场景冒烟，分析器与 ILC 告警归零；数据包引用计数所有权、MessagePump 帧泵、Pipe/WebSocket/UDS 与 UDP 响应匹配等网络栈重构；新增 OpenTelemetry 双向适配、ECDSA 合入核心、HTTP 分块请求/慢速攻击防护/零拷贝文件发送；目标框架精简为 11 个、包体缩小约 33%；修复 HTTP 路由、Content-Length、相对 Uri、管道跨段解码、多语言漏译等缺陷；本次为大版本，含数据包所有权、消息协议与 HTTP 契约等破坏性变更，升级前请阅读 ChangeLog.md</PackageReleaseNotes>
+    <PackageReleaseNotes>新增 net11.0/net11.0-windows 目标，单包覆盖 net45 至 net11.0 共 13 个目标框架；HttpHelper 新增 HttpDownloadOptions 分阶段超时、进度回调、哈希校验与重试/客户端工厂，请求头按次隔离，令牌不再发给第三方地址；新增 TLS 严格证书校验与 EncryptSafe/DecryptSafe 完整性加解密，升级包缓存校验哈希、JWT 解码更健壮；多语言新增 DefaultLanguage 与环境变量覆盖、日志语言独立解析，支持按语言白名单裁剪词表；控制台日志重建线程配色与 ANSI 降级；JsonParser 新增标准 JSON 快速路径，字符串扩展新增单值重载消除分配；修复日志与配置静态初始化死锁、JSON 配置数组被改写为对象、归档解压路径越界、UDP 广播来源地址、二进制残缺读取等缺陷</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>

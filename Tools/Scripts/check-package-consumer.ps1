@@ -28,7 +28,12 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 
 Write-Host "1/4 打包 NewLife.Core ..."
 # 每次用唯一版本号，避免 NuGet 全局缓存命中上一次同版本包导致验证的是旧分析器
-if (!$Version) { $Version = "12.0." + (Get-Date -Format "yyyy.MMdd") + "-beta" + (Get-Date -Format "HHmmss") }
+if (!$Version)
+{
+    $csproj = Get-Content -LiteralPath (Join-Path $root "NewLife.Core\NewLife.Core.csproj") -Raw
+    $prefix = [regex]::Match($csproj, '<VersionPrefix>([^<]+)</VersionPrefix>').Groups[1].Value
+    $Version = "$prefix." + (Get-Date -Format "yyyy.MMdd") + "-beta" + (Get-Date -Format "HHmmss")
+}
 & dotnet pack (Join-Path $root "NewLife.Core\NewLife.Core.csproj") -c $Configuration -o $out -p:Version=$Version --nologo
 if ($LASTEXITCODE -ne 0) { throw "打包失败，退出码 $LASTEXITCODE" }
 
