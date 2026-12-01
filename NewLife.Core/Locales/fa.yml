@@ -513,7 +513,7 @@
 "First installation time of the system, used as the Cookie encryption key.": "زمان اولین نصب سیستم، به‌عنوان کلید رمزنگاری Cookie استفاده می‌شود."
 "Core settings": "تنظیمات اصلی"
 "Global debugging. Enables XTrace.Debug.": "اشکال‌زدایی سراسری. XTrace.Debug را فعال می‌کند."
-"Log level. Only logs at or above this level are output: All/Debug/Info/Warn/Error/Fatal. Default Info.": "سطح گزارش. فقط گزارش‌های این سطح یا بالاتر 출력 می‌شوند: All/Debug/Info/Warn/Error/Fatal. پیش‌فرض: Info."
+"Log level. Only logs at or above this level are output: All/Debug/Info/Warn/Error/Fatal. Default Info.": "سطح گزارش. فقط گزارش‌های این سطح یا بالاتر خروجی داده می‌شوند: All/Debug/Info/Warn/Error/Fatal. پیش‌فرض: Info."
 "File log directory. Defaults to the Log subdirectory.": "پوشه گزارش فایل. پیش‌فرض: زیرپوشه Log."
 "Log file size limit (MB). Splits a new log file when exceeded. Default 10 MB; 0 means unlimited.": "محدودیت اندازه فایل گزارش (مگابایت). در صورت تجاوز، فایل گزارش جدید ایجاد می‌شود. پیش‌فرض: 10 مگابایت؛ 0 یعنی بدون محدودیت."
 "Log file backups. The oldest files are deleted when the count is exceeded. Cybersecurity law requires at least 6 months of logs. Default 200; 0 means unlimited.": "پشتیبان‌های فایل گزارش. قدیمی‌ترین فایل‌ها در صورت تجاوز از تعداد حذف می‌شوند. قانون امنیت سایبری حداقل 6 ماه نگهداری گزارش را الزامی می‌کند. پیش‌فرض: 200؛ 0 یعنی بدون محدودیت."
