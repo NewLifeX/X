@@ -57,10 +57,10 @@ public interface IConfigProvider
     Boolean SaveAll();
 
     /// <summary>加载配置到模型</summary>
-    /// <typeparam name="T">模型类型。可通过实现 IConfigMapping 自定义映射。AOT 下该类型的公开属性与字段将按需保留</typeparam>
+    /// <typeparam name="T">模型类型。可通过实现 IConfigMapping 自定义映射。AOT 下该类型的公开属性、字段与无参构造将按需保留</typeparam>
     /// <param name="path">路径/命名空间。配置树位置，配置中心等多对象混合使用时</param>
     /// <returns>模型实例；未找到对应配置时返回默认实例或 null（由实现决定）</returns>
-    T? Load<[DynamicallyAccessedMembers(Dam.Members)] T>(String? path = null) where T : new();
+    T? Load<[DynamicallyAccessedMembers(Dam.Serialize)] T>(String? path = null) where T : new();
 
     /// <summary>保存模型实例</summary>
     /// <typeparam name="T">模型类型。AOT 下该类型的公开属性与字段将按需保留</typeparam>
@@ -208,7 +208,7 @@ public abstract class ConfigProvider : DisposeBase, IConfigProvider
     /// <summary>加载配置到模型</summary>
     /// <typeparam name="T">模型。可通过实现IConfigMapping接口来自定义映射配置到模型实例</typeparam>
     /// <param name="path">路径。配置树位置，配置中心等多对象混合使用时</param>
-    public virtual T? Load<[DynamicallyAccessedMembers(Dam.Members)] T>(String? path = null) where T : new()
+    public virtual T? Load<[DynamicallyAccessedMembers(Dam.Serialize)] T>(String? path = null) where T : new()
     {
         EnsureLoad();
 

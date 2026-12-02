@@ -139,7 +139,7 @@ public class CompositeConfigProvider : IConfigProvider
     /// <typeparam name="T">模型类型。可通过实现IConfigMapping接口来自定义映射配置到模型实例</typeparam>
     /// <param name="path">路径。配置树位置，配置中心等多对象混合使用时</param>
     /// <returns>模型实例；未找到时返回 default</returns>
-    public T? Load<[DynamicallyAccessedMembers(Dam.Members)] T>(String? path = null) where T : new()
+    public T? Load<[DynamicallyAccessedMembers(Dam.Serialize)] T>(String? path = null) where T : new()
     {
         foreach (var cfg in Configs)
         {

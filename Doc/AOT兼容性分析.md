@@ -72,6 +72,7 @@
 
 - **非 AOT 条件编译**：生成物在 JIT 下同样生效（免反射、免表达式编译与暖机）；生成器缺席或未覆盖场景自动回退反射，语义不变。
 - **启动顺序**：生成物以 `[ModuleInitializer]` 注册，先于任何静态构造；分发形态为随主包 `analyzers/dotnet/cs` 分发，下游零配置。
+- **配置类型保根**：`ConfigModelGenerator` 为每个注册的配置类型生成 `[DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(T))]`。仅靠 `Config<T>` 泛型参数的 `DynamicallyAccessedMembers`，在“派生类基类型实例化”路径上不足以让裁剪器保留无参构造，模块初始化时会抛 `TypeLoadException`。
 - **新增通道四件套**：运行期表 + 生成器 + 生成物单测（`XUnitTest.SourceGenerator`）+ 冒烟"生成/回退"双场景。
 
 ### 3.3 注解书写规范
@@ -92,11 +93,12 @@
 
 **抑制备注**：同文重复的 `UnconditionalSuppressMessage` 备注使用 `NewLife.AotReason` 常量（如 `AotReason.RuntimeTypeBoundary`）；各具场景特异性的长文案保留在被标注处，不强行归类。
 
-**三条硬规则**：
+**四条硬规则**：
 
 1. 裁剪注解只用 `Dam` 预设，不内联位或。
-2. 裁剪告警只用 `UnconditionalSuppressMessage`，不用 `#pragma warning disable IL2xxx/IL3xxx`（ILC 不认 pragma）。
-3. `RequiresUnreferencedCode` / `RequiresDynamicCode` 的 message 是面向下游的迁移文案，保持完整，不缩写、不常量化。
+2. 带 `new()` 约束的泛型参数必须用 `Dam.Serialize`（含 `PublicParameterlessConstructor`）；`Dam.Members` 只用于不需要实例化的成员枚举。
+3. 裁剪告警只用 `UnconditionalSuppressMessage`，不用 `#pragma warning disable IL2xxx/IL3xxx`（ILC 不认 pragma）。
+4. `RequiresUnreferencedCode` / `RequiresDynamicCode` 的 message 是面向下游的迁移文案，保持完整，不缩写、不常量化。
 
 **反模式**：
 

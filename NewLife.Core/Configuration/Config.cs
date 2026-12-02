@@ -14,7 +14,7 @@ namespace NewLife.Configuration;
 /// Current将加载配置文件，如果文件不存在或者加载失败，将实例化一个对象返回。
 /// </remarks>
 /// <typeparam name="TConfig"></typeparam>
-public class Config<[DynamicallyAccessedMembers(Dam.Members)] TConfig> where TConfig : Config<TConfig>, new()
+public class Config<[DynamicallyAccessedMembers(Dam.Serialize)] TConfig> where TConfig : Config<TConfig>, new()
 {
     #region 静态
     /// <summary>当前使用的提供者</summary>
@@ -75,7 +75,6 @@ public class Config<[DynamicallyAccessedMembers(Dam.Members)] TConfig> where TCo
     /// <returns>已初始化的当前实例；未初始化时返回 null，绝不触发初始化</returns>
     internal static TConfig? TryGetCurrent() => _Current;
 
-    [UnconditionalSuppressMessage("Trimming", "IL2091", Justification = "配置绑定依赖类型成员反射；AOT 下请使用显式绑定入口")]
     private static TConfig Create()
     {
         var config = new TConfig();

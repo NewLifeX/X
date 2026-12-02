@@ -102,6 +102,22 @@ public class OldChildSetting : BaseSetting
         Assert.DoesNotContain("OldChildSetting", text);
     }
 
+    /// <summary>为配置类型生成整类型动态依赖，保证裁剪后仍保留无参构造</summary>
+    [Fact(DisplayName = "配置类型生成动态依赖保根")]
+    public void GenerateDynamicDependency()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ConfigModelGenerator(), FullSource, ["NET5_0_OR_GREATER"]);
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+
+        Assert.Contains("[global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::MyConfig))]", text);
+        Assert.Contains("[global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::BaseSetting))]", text);
+        Assert.Contains("[global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::ChildSetting))]", text);
+
+        // 过时配置类不保根
+        Assert.DoesNotContain("typeof(global::OldConfig)", text);
+        Assert.DoesNotContain("typeof(global::OldChildSetting)", text);
+    }
+
     /// <summary>过时配置类跳过生成，生成代码不再引用过时成员</summary>
     [Fact(DisplayName = "过时配置类跳过生成且不产生过时告警")]
     public void SkipObsoleteConfig()
