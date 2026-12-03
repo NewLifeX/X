@@ -1,8 +1,7 @@
 # README 多语言切换行同步与校验
 #
-# 单一事实源：readme-languages.json。数组顺序即展示顺序，前三位固定为 English（默认落地页）、简体中文（双权威）与繁體中文。
-# 各 README 只有 <!-- lang:start --> 与 <!-- lang:end --> 之间的内容由本脚本生成，
-# 并省略当前语种自身，与新语种追加到末尾的约定配套。
+# 单一事实源：readme-languages.json。数组顺序即展示顺序，前三位固定为 English（默认落地页）、简体中文（双权威）与繁體中文；
+# 其余按 W3Techs 内容语种占比排序。各 README 只有 <!-- lang:start --> 与 <!-- lang:end --> 之间的内容由本脚本生成，并省略当前语种自身。
 #
 # 用法：
 #   pwsh -File Tools/Scripts/sync-readme-languages.ps1           # 按配置重写各 README 的切换块

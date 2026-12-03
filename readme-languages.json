@@ -1,6 +1,6 @@
 {
-  "updated": "2026-10-18",
-  "basis": "W3Techs content languages (2025-12-03) + fixed primaries",
+  "updated": "2026-12-03",
+  "basis": "DingTalk i18n languages + W3Techs content languages >=1% (2026-12-03) + fixed primaries",
   "doc": "Doc/README多语言规范.md",
   "languages": [
     { "code": "en", "name": "English", "file": "README.md" },
@@ -12,7 +12,16 @@
     { "code": "fr", "name": "Français", "file": "README.fr.md" },
     { "code": "pt", "name": "Português", "file": "README.pt.md" },
     { "code": "ru", "name": "Русский", "file": "README.ru.md" },
+    { "code": "it", "name": "Italiano", "file": "README.it.md" },
+    { "code": "nl", "name": "Nederlands", "file": "README.nl.md" },
+    { "code": "pl", "name": "Polski", "file": "README.pl.md" },
+    { "code": "tr", "name": "Türkçe", "file": "README.tr.md" },
+    { "code": "id", "name": "Bahasa Indonesia", "file": "README.id.md" },
+    { "code": "fa", "name": "فارسی", "file": "README.fa.md" },
     { "code": "ko", "name": "한국어", "file": "README.ko.md" },
-    { "code": "ar", "name": "العربية", "file": "README.ar.md" }
+    { "code": "vi", "name": "Tiếng Việt", "file": "README.vi.md" },
+    { "code": "ar", "name": "العربية", "file": "README.ar.md" },
+    { "code": "th", "name": "ไทย", "file": "README.th.md" },
+    { "code": "ms", "name": "Bahasa Melayu", "file": "README.ms.md" }
   ]
 }

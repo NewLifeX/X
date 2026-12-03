@@ -4,9 +4,9 @@
 
 ## 定序规则
 
-1. **固定前三**：English（`README.md`，GitHub 默认落地页与 NuGet 包 README 的源文件）→ 简体中文（`README.zh-CN.md`，与英文双权威）→ 繁體中文（`README.zh-TW.md`，与简体同源，紧邻便于对照）。
-2. **其余按技术内容语种规模排序**：以 W3Techs「内容语种占比」（全球 top 1000 万站点首页）为依据，一次定序后**冻结**。
-3. **新语种一律追加到末尾**，不做全局重排（同一语言的不同书写系统例外：紧跟其主语言，如 `繁體中文` 紧随简体）；只有拿到更可靠的读者分布数据时，才允许做一次整体校正。
+1. **固定前三**：English（`README.md`，GitHub 默认落地页与 NuGet 包 README 的源文件）→ 简体中文（`README.zh-CN.md`，与英文双权威）→ 繁體中文（`README.zh-TW.md`，与简体同源，紧邻便于对照）。三者不参与后续排序。
+2. **其余按 W3Techs 占比排序**：以 W3Techs「内容语种占比」（全球 top 1000 万站点首页）为依据，从高到低排列；同占比保持 W3Techs 的先后顺序。
+3. **新增语种按占比插入**：不再追加到末尾，而是插入到对应占比的位置；占比数据更新时可整体重排。切换行由脚本从 `readme-languages.json` 统一生成，重排不会产生多份手工副本。
 
 ### 权威与同步
 
@@ -16,49 +16,60 @@
 
 ### 当前顺序
 
-| # | 语种 | 文件 | 依据（W3Techs，2025-12-03） |
-|---|------|------|------|
-| 1 | English | `README.md` | 默认落地页与 NuGet 包 README 的源文件，固定第一位 |
-| 2 | 简体中文 | `README.zh-CN.md` | 与英文同批维护，固定第二位 |
-| 3 | 繁體中文 | `README.zh-TW.md` | 与简体同源，紧随简体便于对照 |
-| 4 | Español | `README.es.md` | 6.0% |
-| 5 | Deutsch | `README.de.md` | 5.9% |
-| 6 | 日本語 | `README.ja.md` | 5.1% |
-| 7 | Français | `README.fr.md` | 4.5% |
-| 8 | Português | `README.pt.md` | 4.1% |
-| 9 | Русский | `README.ru.md` | 3.7% |
-| 10 | 한국어 | `README.ko.md` | 0.8% |
-| 11 | العربية | `README.ar.md` | 0.5% |
+| # | 语种 | 中文名 | 文件 | 依据（W3Techs，2026-12-03） |
+|---|------|--------|------|------|
+| 1 | English | 英语 | `README.md` | 49.5%（固定第一位） |
+| 2 | 简体中文 | 简体中文 | `README.zh-CN.md` | 1.2%（中文合计，固定第二位） |
+| 3 | 繁體中文 | 繁体中文 | `README.zh-TW.md` | 1.2%（中文合计，固定第三位） |
+| 4 | Español | 西班牙语 | `README.es.md` | 6.0% |
+| 5 | Deutsch | 德语 | `README.de.md` | 6.0% |
+| 6 | 日本語 | 日语 | `README.ja.md` | 4.9% |
+| 7 | Français | 法语 | `README.fr.md` | 4.6% |
+| 8 | Português | 葡萄牙语 | `README.pt.md` | 4.1% |
+| 9 | Русский | 俄语 | `README.ru.md` | 3.4% |
+| 10 | Italiano | 意大利语 | `README.it.md` | 2.7% |
+| 11 | Nederlands | 荷兰语 | `README.nl.md` | 2.1% |
+| 12 | Polski | 波兰语 | `README.pl.md` | 1.8% |
+| 13 | Türkçe | 土耳其语 | `README.tr.md` | 1.6% |
+| 14 | Bahasa Indonesia | 印尼语 | `README.id.md` | 1.2% |
+| 15 | فارسی | 波斯语 | `README.fa.md` | 1.0% |
+| 16 | 한국어 | 韩语 | `README.ko.md` | 0.9% |
+| 17 | Tiếng Việt | 越南语 | `README.vi.md` | 0.9% |
+| 18 | العربية | 阿拉伯语 | `README.ar.md` | 0.7% |
+| 19 | ไทย | 泰语 | `README.th.md` | 0.3% |
+| 20 | Bahasa Melayu | 马来语 | `README.ms.md` | <0.1% |
 
-> 运行时本地化用 `zh-Hant` 统一承接 `zh-TW` / `zh-HK` / `zh-MO`；README 目前只有一份以台湾用语撰写的 `README.zh-TW.md`，若日后需要港式用语再单列。
+> 前三位固定，不参与按占比排序；W3Techs 只统计一个「Chinese」条目（1.2%），因此简体与繁体都标注为中文合计占比。第 4–20 位按 W3Techs 内容语种占比从高到低排序，同占比保持 W3Techs 的先后顺序。
+>
+> 语种集合取钉钉国际化清单与 W3Techs 内容语种占比 ≥1% 的并集（钉钉的「香港」并入繁体中文）。运行时本地化用 `zh-Hant` 统一承接 `zh-TW` / `zh-HK` / `zh-MO`；README 目前只有一份以台湾用语撰写的 `README.zh-TW.md`，若日后需要港式用语再单列。
 
 ## 为什么不按语言人口排序
 
 - README 的读者是**开发者**，语种价值取决于「多少开发者能读」，而不是「多少人会说」。印地语、孟加拉语人口排在前列，但本库几乎没有这些读者；韩语人口约 8000 万，.NET 使用密度却很高。
-- 人口数据逐年变化，按人口排意味着反复重排；而切换行只有 10 个链接、一屏可扫完，**排序的边际收益很低，重排成本（11 个文件重复编辑与评审噪声）很高**。
+- 人口数据逐年变化，按人口排意味着频繁重排；W3Techs 内容语种占比更接近开发者可读内容的分布，变化也较慢。切换行由脚本统一生成，重排不会产生多份手工副本。
 - 固定前三可避免通用语被某个大语种挤到后面，同时保留中文用户的第二入口。
 
 > 数据说明：GitHub Traffic 只提供 referrer 与热门路径，没有国家维度；NuGet 也不提供地域下载统计，因此无法直接按「本项目真实流量」定序，暂以网页内容语种占比作代理。若日后能从 `newlifex.com` 访问统计得到国家分布，可按它做一次校正，并在上表记录日期与依据。
 
 ## 维护方式
 
-- **单一事实源**：`readme-languages.json`（`code` / `name` / `file`，数组顺序即展示顺序）。
+- **单一事实源**：`readme-languages.json`（`code` / `name` / `file`，数组顺序即展示顺序；前三固定，其余按 W3Techs 占比排序）。
 - **生成与校验**：`Tools/Scripts/sync-readme-languages.ps1` 按配置重写各 README 的切换块；加 `-Check` 只校验不写入，不一致时退出码 1。
 - **NuGet 包版**：`Tools/Scripts/sync-readme-package.ps1` 按 `readme-package.json` 从 `README.md` 生成 `README.nuget.md`，把所有相对链接改写为 GitHub 绝对地址；加 `-Check` 校验生成物与 `PackageReadmeFile` 目标。
-- **指标**：`readme-metrics.json` 集中维护 AOT 冒烟场景数、TFM 数、内置语言数与全生态 NuGet 累计下载量（`nugetTotal`）；`Tools/Scripts/sync-readme-metrics.ps1` 写入各 README 的 `<!--名称:start-->值<!--名称:end-->` 标记，`-Check` 校验 11 份副本一致。
+- **指标**：`readme-metrics.json` 集中维护 AOT 冒烟场景数、TFM 数、内置语言数与全生态 NuGet 累计下载量（`nugetTotal`）；`Tools/Scripts/sync-readme-metrics.ps1` 写入各 README 的 `<!--名称:start-->值<!--名称:end-->` 标记，`-Check` 校验 20 份副本一致。
 - **CI 门禁**：`.github/workflows/readme.yml` 在 README、配置或脚本变动时执行 `-Check`，顺序不一致或多份副本漂移会直接失败。
 - 各 README 只有下面标记块之间的内容由脚本生成，其余内容不受影响：
 
 ```markdown
 <!-- lang:start -->
-🌐 [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [English](README.md) | ...
+🌐 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | ...
 <!-- lang:end -->
 ```
 
 ## 新增一种语言
 
 1. 翻译整篇 README，文件名用 `README.{BCP 47 语言标签}.md`；English 固定 `README.md`，简体中文固定 `README.zh-CN.md`，繁體中文固定 `README.zh-TW.md`。
-2. 在 `readme-languages.json` 的 `languages` 数组**末尾**追加 `{ "code", "name", "file" }`，`name` 用本族语名称。
+2. 在 `readme-languages.json` 的 `languages` 数组中按 W3Techs 占比插入 `{ "code", "name", "file" }`（前三固定；同占比放在同占比语种之后），`name` 用本族语名称；同步更新本文「当前顺序」表的中文名与占比。
 3. 在正文开头补上与其它版本一致的说明：「本翻译可能滞后，以 [English README](README.md) 为准」。
 4. 运行 `pwsh -File Tools/Scripts/sync-readme-languages.ps1` 生成切换行，再运行 `-Check` 确认。
 5. 根目录新增了 README 却没登记到配置，脚本会直接报错，避免切换行静默漏掉该语种。

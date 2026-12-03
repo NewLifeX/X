@@ -1,7 +1,7 @@
 # README 指标同步与校验
 #
 # 单一事实源：readme-metrics.json。AOT 冒烟场景数、TFM 数量、内置语言数等
-# 会随发布变化的数字，不再散落在 11 份 README 里手工维护。
+# 会随发布变化的数字，不再散落在各份 README 里手工维护。
 #
 # 用法：
 #   pwsh -File Tools/Scripts/sync-readme-metrics.ps1 -Migrate   # 首次迁移：给旧数字套上标记，并生成徽章块

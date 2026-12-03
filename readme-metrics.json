@@ -1,12 +1,12 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-12-03",
   "doc": "Doc/README多语言规范.md",
   "values": {
     "aotSmoke": "31/31",
     "aotScenarios": 31,
     "tfmCount": 13,
     "localeCount": 31,
-    "readmeLocaleCount": 11,
+    "readmeLocaleCount": 20,
     "nugetTotal": "6.48M"
   }
 }
