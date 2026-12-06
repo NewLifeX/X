@@ -11,11 +11,11 @@ namespace XUnitTest.Net;
 /// 双协议用例若用 Port=0，先启动的协议选中的端口可能落在另一协议的保留段（WSAEACCES）；
 /// 本类在用例专属候选段内顺序探测第一个 TCP 与 UDP 均可绑定的端口，显式交给服务器，
 /// 不经过系统分配与跨协议端口继承。宿主序号取自输出目录的“工程目录 + 目标框架”，
-/// 四个测试工程共 10 个宿主（VS 并行多目标框架与本地并行跑测脚本均适用），各宿主候选段互不相交，多宿主并行不互抢。
+/// 五个测试工程共 13 个宿主（VS 并行多目标框架与本地并行跑测脚本均适用），各宿主候选段互不相交，多宿主并行不互抢。
 /// </remarks>
 internal static class TestPort
 {
-    /// <summary>宿主序号（工程目录 + TFM）：UnitTest/net8.0=0 … UnitTestSG/net10.0=9，未登记目录兜底 10</summary>
+    /// <summary>宿主序号（工程目录 + TFM）：UnitTest/net8.0=0 … UnitTestCompat/net11.0=13，序号互不重复，未登记目录兜底 10</summary>
     private static readonly Int32 _host = GetHostIndex();
 
     private static Boolean CanBind(Int32 port, SocketType type)
@@ -118,10 +118,13 @@ internal static class TestPort
             ("UnitTest", "net9.0") => 2,
             ("UnitTest", "net10.0") => 3,
             ("UnitTest", "net10.0-windows") => 4,
-            ("UnitTest6", "net6.0") => 5,
-            ("UnitTest6", "net6.0-windows") => 6,
+            ("UnitTest", "net11.0") => 5,
+            ("UnitTest", "net11.0-windows") => 6,
+            ("UnitTest6", "net6.0") => 11,
+            ("UnitTest6", "net6.0-windows") => 12,
             ("UnitTestCompat", "net462") => 7,
             ("UnitTestCompat", "net8.0") => 8,
+            ("UnitTestCompat", "net11.0") => 13,
             ("UnitTestSG", "net10.0") => 9,
             _ => 10,
         };
