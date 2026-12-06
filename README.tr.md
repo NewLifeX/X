@@ -331,7 +331,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | Yetenek belgeleri ve makale dizini |
 | `Samples/` | Konsol / hizmet / Http / IoT / mobil örnekler |
 | `Benchmark/` | BenchmarkDotNet performans kıyaslamaları |
-| `XUnitTest.Core/` | Ana birim testleri (net11.0) |
+| `XUnitTest.Core/` | Ana birim testleri (net8.0 / net9.0 / net10.0 / net11.0 and their `-windows` variants) | |
 | `XUnitTest.Compat/`, `XUnitTest.Net6/` | Sürümler arası uyumluluk testleri |
 | `AotSmoke/` | NativeAOT duman testi projesi |
 

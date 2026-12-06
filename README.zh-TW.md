@@ -331,7 +331,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | 能力文件與文章索引 |
 | `Samples/` | 主控台 / 服務 / Http / 物聯網 / 行動裝置範例 |
 | `Benchmark/` | BenchmarkDotNet 效能基準 |
-| `XUnitTest.Core/` | 主單元測試專案（net11.0） |
+| `XUnitTest.Core/` | 主單元測試專案（net8.0 / net9.0 / net10.0 / net11.0 ??? `-windows` ??） |
 | `XUnitTest.Compat/`、`XUnitTest.Net6/` | 跨版本相容性測試 |
 | `AotSmoke/` | NativeAOT 冒煙專案 |
 

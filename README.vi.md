@@ -331,7 +331,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | Tài liệu tính năng và chỉ mục bài viết |
 | `Samples/` | Mẫu console / dịch vụ / Http / IoT / di động |
 | `Benchmark/` | Benchmark hiệu năng BenchmarkDotNet |
-| `XUnitTest.Core/` | Kiểm thử đơn vị chính (net11.0) |
+| `XUnitTest.Core/` | Kiểm thử đơn vị chính (net8.0 / net9.0 / net10.0 / net11.0 and their `-windows` variants) | |
 | `XUnitTest.Compat/`, `XUnitTest.Net6/` | Kiểm thử tương thích liên phiên bản |
 | `AotSmoke/` | Dự án smoke NativeAOT |
 

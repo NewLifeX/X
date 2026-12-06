@@ -331,7 +331,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | 기능 문서와 아티클 색인 |
 | `Samples/` | 콘솔 / 서비스 / Http / IoT / 모바일 예제 |
 | `Benchmark/` | BenchmarkDotNet 성능 벤치마크 |
-| `XUnitTest.Core/` | 주요 단위 테스트(net11.0) |
+| `XUnitTest.Core/` | 주요 단위 테스트(net8.0 / net9.0 / net10.0 / net11.0 and their `-windows` variants) | |
 | `XUnitTest.Compat/`, `XUnitTest.Net6/` | 크로스 버전 호환성 테스트 |
 | `AotSmoke/` | NativeAOT 스모크 프로젝트 |
 

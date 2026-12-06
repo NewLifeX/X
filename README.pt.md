@@ -329,7 +329,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | Documentação de capacidades e índice de artigos |
 | `Samples/` | Exemplos de console / serviço / Http / IoT / móvel |
 | `Benchmark/` | Benchmarks de desempenho com BenchmarkDotNet |
-| `XUnitTest.Core/` | Testes unitários principais (net11.0) |
+| `XUnitTest.Core/` | Testes unitários principais (net8.0 / net9.0 / net10.0 / net11.0 and their `-windows` variants) | |
 | `XUnitTest.Compat/`, `XUnitTest.Net6/` | Testes de compatibilidade entre versões |
 | `AotSmoke/` | Projeto de smoke test NativeAOT |
 

@@ -331,7 +331,7 @@ dotnet test XUnitTest.Core -c Release
 | `Doc/` | 機能ドキュメントと記事インデックス |
 | `Samples/` | コンソール / サービス / Http / IoT / モバイルのサンプル |
 | `Benchmark/` | BenchmarkDotNet のパフォーマンスベンチマーク |
-| `XUnitTest.Core/` | メインの単体テスト（net11.0） |
+| `XUnitTest.Core/` | メインの単体テスト（net8.0 / net9.0 / net10.0 / net11.0 ??? `-windows` ??） |
 | `XUnitTest.Compat/`、`XUnitTest.Net6/` | クロスバージョン互換性テスト |
 | `AotSmoke/` | NativeAOT スモークプロジェクト |
 
