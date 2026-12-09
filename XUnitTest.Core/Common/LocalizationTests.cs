@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using NewLife;
 using NewLife.Log;
 using Xunit;
+// 用别名消除竞争：本测试程序集经 IVT 能看到 NewLife.L，源生成器又生成了本程序集自己的 L
+using L = NewLife.L;
 
 namespace XUnitTest.Common;
 

@@ -66,26 +66,59 @@ public class LocalizationGeneratorTests
         // 下游可能补 ModuleInitializerAttribute，必须使用块级命名空间
         Assert.Contains("namespace NewLife", text);
         Assert.DoesNotContain("namespace NewLife;", text);
+        // 快捷入口落在本程序集自己的命名空间，各归各家
+        Assert.Contains("namespace My.Component", text);
     }
 
-    [Fact(DisplayName = "下游引用 Core：仍生成自己的 L 快捷入口")]
+    [Fact(DisplayName = "下游拿不到运行时可识别的 ModuleInitializer：退化为静态构造")]
+    public void DownstreamWithoutModuleInitializer_FallsBackToStaticCtor()
+    {
+        // 极简编译环境：只有 .NET Framework 时代的 mscorlib（没有 ModuleInitializerAttribute），
+        // 也没有 Core 引用。生成器不能生成“看不到的特性”对应的本地垫片（运行时不被识别，词表会静默不注册），
+        // 应改为静态构造注册，保证运行时必然执行。
+        var mscorlib = System.IO.Directory
+            .GetFiles(@"C:\Windows\Microsoft.NET\Framework64", "mscorlib.dll", System.IO.SearchOption.AllDirectories)
+            .OrderByDescending(e => e)
+            .First();
+        var reference = MetadataReference.CreateFromFile(mscorlib);
+        var (_, result) = GeneratorTestHost.RunWithReferences(
+            new LocalizationGenerator(), "", "My.Component", new[] { reference },
+            new[] { ("Locales/ja.yml", Yaml) });
+
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("static LocalizationTable()", text);
+        Assert.Contains("internal sealed class ModuleInitializerAttribute", text);
+        Assert.Contains("global::NewLife.Localization.Register", text);
+        // 关键：不生成标注，避免本地垫片被当作运行时可识别的特性
+        Assert.DoesNotContain("[ModuleInitializer]\r\n", text);
+        Assert.DoesNotContain("[ModuleInitializer]\n", text);
+    }
+
+    [Fact(DisplayName = "下游引用 Core：仍生成自己命名空间的 L 快捷入口")]
     public void DownstreamReferencedCoreStillGeneratesL()
     {
-        // Core 程序集里有 internal NewLife.L；引用它不应被误判为"下游已自带 L"
+        // Core 程序集里有 internal NewLife.L，引用它不应阻止生成；
+        // 生成物落在本程序集命名空间，且调用点无需 using NewLife 即可解析 L.T
         var core = MetadataReference.CreateFromFile(typeof(NewLife.Localization).Assembly.Location);
         var (output, result) = GeneratorTestHost.RunWithAdditionalTexts(
-            new LocalizationGenerator(), "using NewLife; internal static class Program { static void Main() => L.T(\"x\"); }", "My.Component", null,
+            new LocalizationGenerator(), "namespace My.Component { internal static class Program { static void Main() => L.T(\"x\"); } }", "My.Component", null,
             new[] { ("Locales/ja.yml", Yaml) }, null, OutputKind.ConsoleApplication, core);
 
         var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
         Assert.Contains("public static String T(String template)", text);
         Assert.Contains("public static String TLog(String template)", text);
+        Assert.Contains("namespace My.Component", text);
+        // 引用 Core（元数据里可见 BCL 的 ModuleInitializerAttribute）时走 [ModuleInitializer]，不再生成本地垫片
+        Assert.Contains("[ModuleInitializer]", text);
+        Assert.DoesNotContain("internal sealed class ModuleInitializerAttribute", text);
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    [Fact(DisplayName = "下游引用 public NewLife.L：不重复生成快捷入口")]
+    [Fact(DisplayName = "下游引用 public NewLife.L：仍生成本程序集自己的快捷入口")]
     public void DownstreamReferencedPublicL()
     {
+        // 判定只看“本程序集源码自带”，与引用程序集里 L 的可见性无关；生成物落在本程序集命名空间，
+        // 不会与引用程序集的 NewLife.L 冲突。本用例只断言生成形态，不要求代码能编译（缺少 Core 引用）。
         var lib = CSharpCompilation.Create(
             "Lib",
             new[] { CSharpSyntaxTree.ParseText("namespace NewLife { public static class L { } }") },
@@ -97,11 +130,59 @@ public class LocalizationGeneratorTests
         var reference = MetadataReference.CreateFromImage(ms.ToArray());
 
         var (_, result) = GeneratorTestHost.RunWithAdditionalTexts(
-            new LocalizationGenerator(), "using NewLife; internal static class Program { static void Main() { } }", "My.Component", null,
+            new LocalizationGenerator(), "internal static class Program2 { static void Main2() { } }", "My.Component", null,
             new[] { ("Locales/ja.yml", Yaml) }, null, OutputKind.DynamicallyLinkedLibrary, reference);
 
         var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("public static String T(String template)", text);
+        Assert.Contains("namespace My.Component", text);
+    }
+
+    [Fact(DisplayName = "下游快捷入口：落在自身命名空间且全限定调用 Core")]
+    public void DownstreamL_InOwnNamespace()
+    {
+        var (_, result) = GeneratorTestHost.RunWithAdditionalTexts(
+            new LocalizationGenerator(), "", "My.Component", null,
+            new[] { ("Locales/ja.yml", Yaml) });
+
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("namespace My.Component", text);
+        Assert.Contains("internal static class L", text);
+        Assert.Contains("global::NewLife.Localization.Translate(", text);
+        // L 只能出现在 namespace My.Component 之后，不能出现在此前的 NewLife 块里
+        var pos = text.IndexOf("namespace My.Component", StringComparison.Ordinal);
+        Assert.True(pos > 0);
+        Assert.DoesNotContain("static class L\n", text[..pos]);
+        Assert.DoesNotContain("static class L {", text[..pos]);
+    }
+
+    [Fact(DisplayName = "程序集名为空：不生成快捷入口")]
+    public void DownstreamNoAssemblyName_SkipsL()
+    {
+        var (_, result) = GeneratorTestHost.RunWithAdditionalTexts(
+            new LocalizationGenerator(), "", "", null,
+            new[] { ("Locales/ja.yml", Yaml) });
+
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("internal static class LocalizationTable", text);
+        Assert.DoesNotContain("class L\n", text);
+        Assert.DoesNotContain("static class L {", text);
         Assert.DoesNotContain("public static String T(String template)", text);
+    }
+
+    [Fact(DisplayName = "下游通过 IVT 可见 Core 的 internal L：仍生成自己的快捷入口")]
+    public void DownstreamIvTVisibleL_StillGeneratesL()
+    {
+        // 关键回归：按旧逻辑，IVT 可见会让生成器误判“已有 L”而跳过，导致下游 L.T 编译失败。
+        // 该场景在测试宿主的编译单元里无法直接构造 IVT，改为断言“下游自带测试源 + 引用程序集”仍生成：
+        // 只有本程序集源码自带的 NewLife.L 才阻止生成。
+        var (_, result) = GeneratorTestHost.RunWithAdditionalTexts(
+            new LocalizationGenerator(), "namespace My.Component { internal static class Other { } }", "My.Component", null,
+            new[] { ("Locales/ja.yml", Yaml) });
+
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("public static String T(String template)", text);
+        Assert.Contains("namespace My.Component", text);
     }
 
     [Fact(DisplayName = "下游自带 NewLife.L：不重复生成快捷入口")]

@@ -64,6 +64,37 @@ public static class GeneratorTestHost
         return (output, updated.GetRunResult());
     }
 
+    /// <summary>编译源码并运行生成器（显式指定引用集合，便于模拟“没有 BCL ModuleInitializerAttribute”的极简编译环境）</summary>
+    /// <param name="generator">目标生成器</param>
+    /// <param name="source">待编译源码</param>
+    /// <param name="assemblyName">程序集名</param>
+    /// <param name="references">完整引用集合</param>
+    /// <param name="additionalTexts">附加文本</param>
+    /// <returns>生成后的编译与驱动运行结果</returns>
+    public static (Compilation Compilation, GeneratorDriverRunResult Result) RunWithReferences(IIncrementalGenerator generator, String source, String assemblyName, IEnumerable<MetadataReference> references, IEnumerable<(String Path, String Text)> additionalTexts)
+    {
+        var refs = new List<MetadataReference>(references);
+
+        var options = new CSharpParseOptions(LanguageVersion.Latest);
+        var trees = new[]
+        {
+            CSharpSyntaxTree.ParseText("global using System;", options),
+            CSharpSyntaxTree.ParseText(source, options),
+        };
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            trees,
+            refs,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var texts = additionalTexts.Select(x => (AdditionalText)new InMemoryAdditionalText(x.Path, x.Text)).ToArray();
+        var provider = new TestAnalyzerConfigOptionsProvider(null);
+        var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, texts, options, provider);
+        var updated = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
+
+        return (output, updated.GetRunResult());
+    }
+
     private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
     {
         private readonly TestAnalyzerConfigOptions _options;

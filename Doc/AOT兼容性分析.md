@@ -75,6 +75,8 @@
 - **嵌套成员保根（一层）**：`JsonSerializableGenerator` 除为注册类型生成成员访问器外，还会为该类型的**直接成员类型**（属性/字段声明类型，自动拆解 `Nullable<T>`、数组、单实参泛型）生成 `DynamicDependency(All, typeof(...))`，挂在 `JsonMemberRegistrar.KeepNestedTypes()` 锚点方法上。这解决"嵌套 POCO 在 AOT 下被裁剪成属性全默认值静默空对象"的问题；只展开一层，更深层由下游自行声明或改走 `ISpanSerializable`。过时类型与 `System.*` 类型不生成。
 - **回退可观测**：`ServiceFactoryTable.MissCount` 累计"容器解析未命中生成工厂、回退反射"的次数，便于提前发现生成器未覆盖的注册点；`AssemblyX.DegradationWarningCount` 记录 AOT 降级提示条数（每个 API 只提示一次）。两者均为轻量计数，不做逐次日志。
 - **跳过的静默性**：`ServiceRegistrarGenerator`/`HttpControllerDispatchGenerator` 对无法静态化的调用点会给出 `NLG0001`/`NLG0002` 诊断（Info 级，默认关闭）。开启方式：在应用工程属性组里设置 `<NewLifeAotDiagnostics>true</NewLifeAotDiagnostics>`，构建即可看到"哪些注册/控制器回退到了反射路径"及原因。
+- **本地化 `L` 快捷入口的归属**：`LocalizationGenerator` 把多语言表注册到 `namespace NewLife` 的 `internal LocalizationTable`（内部注册表，位置不影响行为），但**把 `L` 快捷入口生成到下游程序集自己的命名空间**（由 `AssemblyName` 推导，非法标识符字符替换为 `_`），并去掉对 `GivesAccessTo`/`Public` 的可见性判断——只要本程序集源码没自带 `NewLife.L` 就生成。理由：`L` 是单字母短名，塞进 `NewLife` 会和 Core 的 `internal NewLife.L` 撞名（IVT 场景下曾触发 CS0436、下游 `L.T` 编译失败）；"各归各家"后既不依赖 `InternalsVisibleTo`，也不污染公共命名空间。`NewLife.Core` 自身的 `L` 保持 `internal`，不对外开放。
+- **词表注册不依赖本地垫片**：`ModuleInitializerAttribute` 只有来自运行时可识别的程序集（CoreLib/System.Runtime 等）时才生成 `[ModuleInitializer]`；若当前编译上下文只有本地源码垫片或干脆没有该特性，**改为生成静态构造函数注册**，不再输出 `[ModuleInitializer]` 标注。理由：本地垫片是自定义类型，运行时不会把它当作初始化器入口，词表会静默不注册——这是"编译通过但多语言失效"的隐蔽故障。
 
 - **非 AOT 条件编译**：生成物在 JIT 下同样生效（免反射、免表达式编译与暖机）；生成器缺席或未覆盖场景自动回退反射，语义不变。
 - **启动顺序**：生成物以 `[ModuleInitializer]` 注册，先于任何静态构造；分发形态为随主包 `analyzers/dotnet/cs` 分发，下游零配置。
