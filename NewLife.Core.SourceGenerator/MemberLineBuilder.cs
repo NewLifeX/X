@@ -110,6 +110,80 @@ internal static class MemberLineBuilder
     internal static String Escape(String name)
         => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None ? "@" + name : name;
 
+    /// <summary>收集注册类型的直接成员类型（嵌套一层）。类型自身成员由调用方泛型入口保留，嵌套成员类型不会被自动传导</summary>
+    /// <remarks>
+    /// 裁剪器只沿 <c>DynamicallyAccessedMembers</c> 的显式泛型实参保留成员，不会递归到属性类型。
+    /// 调用方应为这些类型生成 <c>DynamicDependency</c>，避免嵌套 POCO 在 AOT 下被裁剪成"属性全默认值"的静默空对象。
+    /// 仅展开一层：更深层交给下游自行声明或改走 <c>ISpanSerializable</c>。
+    /// </remarks>
+    /// <param name="type">已注册类型</param>
+    /// <returns>需保留的嵌套成员类型全名</returns>
+    public static IList<String> CollectNestedTypes(INamedTypeSymbol type)
+    {
+        var list = new List<String>();
+        if (type.IsUnboundGenericType) return list;
+        if (HasTypeParameters(type)) return list;
+
+        var seen = new HashSet<String>(StringComparer.Ordinal);
+        var typeName = type.ToDisplayString(Format);
+
+        for (var current = type; current != null && current.SpecialType == SpecialType.None; current = current.BaseType)
+        {
+            foreach (var member in current.GetMembers())
+            {
+                ITypeSymbol? memberType = member switch
+                {
+                    IPropertySymbol { IsIndexer: false, IsStatic: false } p => p.Type,
+                    IFieldSymbol { IsStatic: false, IsConst: false } f => f.Type,
+                    _ => null,
+                };
+                if (memberType == null) continue;
+                if (member.DeclaredAccessibility != Accessibility.Public) continue;
+
+                var target = Unwrap(memberType);
+                if (target == null) continue;
+                if (target.ContainingNamespace?.ToDisplayString() == "System") continue;
+                if (target.DeclaredAccessibility == Accessibility.NotApplicable) continue;
+                // 过时类型不生成保留声明，避免 typeof 引用产生 CS0618
+                if (ConfigModelGenerator.IsObsoleteType(target)) continue;
+
+                var targetName = target.ToDisplayString(Format);
+                if (targetName == typeName) continue;
+                if (!seen.Add(targetName)) continue;
+
+                list.Add(targetName);
+            }
+        }
+
+        return list;
+    }
+
+    // 拆解可空/数组/单实参泛型等包装，取底层具名类型（仅一层，不进入多实参泛型）
+    private static INamedTypeSymbol? Unwrap(ITypeSymbol type)
+    {
+        for (var i = 0; i < 8; i++)
+        {
+            switch (type)
+            {
+                case IArrayTypeSymbol array:
+                    type = array.ElementType;
+                    continue;
+                case INamedTypeSymbol named when named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T:
+                    type = named.TypeArguments[0];
+                    continue;
+                case INamedTypeSymbol { IsGenericType: true } generic when generic.TypeArguments.Length == 1:
+                    type = generic.TypeArguments[0];
+                    continue;
+                case INamedTypeSymbol result:
+                    return result;
+                default:
+                    return null;
+            }
+        }
+
+        return null;
+    }
+
     // 含未绑定类型参数（开放泛型的类型/成员无法在生成代码中表达）
     internal static Boolean HasTypeParameters(ITypeSymbol type)
     {

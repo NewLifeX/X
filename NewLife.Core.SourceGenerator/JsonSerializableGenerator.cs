@@ -24,17 +24,29 @@ public sealed class JsonSerializableGenerator : IIncrementalGenerator
     /// <param name="context">生成上下文</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var lines = context.SyntaxProvider
+        var attributeTargets = context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 "System.Text.Json.Serialization.JsonSerializableAttribute",
                 predicate: static (node, token) => true,
-                transform: static (ctx, token) => Extract(ctx, token))
-            .SelectMany(static (items, token) => items)
+                transform: static (ctx, token) => ctx);
+
+        var lines = attributeTargets
+            .SelectMany(static (ctx, token) => Extract(ctx, token))
             .Where(static x => x != null);
 
-        var combined = context.CompilationProvider.Combine(lines.Collect());
+        var nested = attributeTargets
+            .SelectMany(static (ctx, token) => ExtractNested(ctx, token))
+            .Where(static x => x != null);
 
-        context.RegisterSourceOutput(combined, static (spc, pair) => Emit(spc, pair.Left, pair.Right));
+        var combined = context.CompilationProvider
+            .Combine(lines.Collect())
+            .Combine(nested.Collect());
+
+        context.RegisterSourceOutput(combined, static (spc, pair) =>
+        {
+            var ((compilation, members), dependencies) = pair;
+            Emit(spc, compilation, members, dependencies);
+        });
     }
     #endregion
 
@@ -56,11 +68,28 @@ public sealed class JsonSerializableGenerator : IIncrementalGenerator
         return builder.ToImmutable();
     }
 
+    // 收集需要保留的一层嵌套成员类型。随成员行一起进入管线，在 Emit 中生成 DynamicDependency
+    private static ImmutableArray<String?> ExtractNested(GeneratorAttributeSyntaxContext context, CancellationToken token)
+    {
+        var builder = ImmutableArray.CreateBuilder<String?>();
+
+        foreach (var attribute in context.Attributes)
+        {
+            if (attribute.ConstructorArguments.Length == 0) continue;
+            if (attribute.ConstructorArguments[0].Value is not INamedTypeSymbol type) continue;
+
+            foreach (var nested in MemberLineBuilder.CollectNestedTypes(type))
+                builder.Add(nested);
+        }
+
+        return builder.ToImmutable();
+    }
+
     #endregion
 
     #region 产出
     // 输出生成源码。仅 .NET 5+（含模块初始化器）且在可用语言版本下生成
-    private static void Emit(SourceProductionContext context, Compilation compilation, ImmutableArray<String?> items)
+    private static void Emit(SourceProductionContext context, Compilation compilation, ImmutableArray<String?> items, ImmutableArray<String?> dependencies)
     {
         if (items.IsDefaultOrEmpty) return;
 
@@ -70,6 +99,12 @@ public sealed class JsonSerializableGenerator : IIncrementalGenerator
             if (!String.IsNullOrEmpty(item)) set.Add(item!);
         }
         if (set.Count == 0) return;
+
+        var deps = new SortedSet<String>(StringComparer.Ordinal);
+        foreach (var item in dependencies)
+        {
+            if (!String.IsNullOrEmpty(item)) deps.Add(item!);
+        }
 
         var tree = compilation.SyntaxTrees.FirstOrDefault();
         if (tree?.Options is not CSharpParseOptions options) return;
@@ -92,6 +127,15 @@ public sealed class JsonSerializableGenerator : IIncrementalGenerator
             builder.Append("            ").AppendLine(line);
         }
         builder.AppendLine("        }");
+
+        // 嵌套成员类型保留：DynamicDependency 只作用于其标注的成员，故集中挂在一个不被调用的锚点方法上
+        if (deps.Count > 0)
+        {
+            foreach (var dep in deps)
+                builder.Append("        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(").Append(dep).AppendLine("))]");
+            builder.AppendLine("        private static void KeepNestedTypes() { }");
+        }
+
         builder.AppendLine("    }");
         builder.AppendLine("}");
 

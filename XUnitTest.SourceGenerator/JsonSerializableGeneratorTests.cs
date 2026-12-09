@@ -222,5 +222,55 @@ public class ObsoleteTypeModel
 
         Assert.Empty(sources);
     }
+
+    /// <summary>为注册类型的直接成员类型生成"一层嵌套"的 DynamicDependency 保留声明</summary>
+    [Fact(DisplayName = "嵌套成员类型生成保留声明")]
+    public void GeneratesNestedDependency()
+    {
+        var source = """
+using System;
+using System.Text.Json.Serialization;
+
+[JsonSerializable(typeof(Outer))]
+public partial class NestedContext { }
+
+public class Outer
+{
+    public String Id { get; set; } = "";
+    public Inner? Child { get; set; }
+    public Inner[]? Items { get; set; }
+}
+
+public class Inner
+{
+    public Int32 Value { get; set; }
+}
+""" + Environment.NewLine + Stub;
+
+        var (compilation, result) = GeneratorTestHost.RunWithSymbols(new JsonSerializableGenerator(), source, ["NET5_0_OR_GREATER"], ExtraRefs);
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+
+        // 嵌套类型 Inner 应出现保留声明，且只出现一次（去重）
+        Assert.Contains("DynamicDependency", text);
+        Assert.Contains("typeof(global::Inner)", text);
+        Assert.Equal(1, CountOccurrences(text, "typeof(global::Inner)"));
+
+        // 生成文件本身可编译
+        var errors = compilation.GetDiagnostics().Where(e => e.Severity == DiagnosticSeverity.Error).ToList();
+        Assert.True(errors.Count == 0, String.Join(Environment.NewLine, errors.Select(e => e.ToString())));
+    }
+
+    private static Int32 CountOccurrences(String text, String value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+
+        return count;
+    }
     #endregion
 }
