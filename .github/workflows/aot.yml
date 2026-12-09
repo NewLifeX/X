@@ -19,15 +19,22 @@ jobs:
     - name: Setup dotNET
       uses: actions/setup-dotnet@v6
       with:
-        # 构建 net8.0/net8.0-windows 需要 8.x SDK 提供 WindowsDesktop 目标包（runner 镜像已不再预装）
+        # net8.0(-windows) 需 8.x SDK 提供 WindowsDesktop 目标包；net11.0(-windows) 需 11.x 预览 SDK
+        # （csproj 在 SDK < 11 时自动裁剪 net11 目标，故此处显式安装）
         dotnet-version: |
           8.x
           10.x
+          11.x
     - name: AOT Analyzer Check
-      # 库自身 AOT/裁剪分析器告警（net8.0 与 net8.0-windows，当前 0 条）；-warnaserror 使新增告警阻断
+      # 库自身 AOT/裁剪分析器告警硬门禁：每个受支持 TFM 在 -warnaserror 下必须 0 告警。
+      # 仅测 net8.0 会漏掉高版本 SDK 收紧的新规则（如 net11 的 SYSLIB0064），故逐个 TFM 覆盖
       run: |
         dotnet build NewLife.Core\NewLife.Core.csproj -f net8.0 -c Release -warnaserror
         dotnet build NewLife.Core\NewLife.Core.csproj -f net8.0-windows -c Release -warnaserror
+        dotnet build NewLife.Core\NewLife.Core.csproj -f net10.0 -c Release -warnaserror
+        dotnet build NewLife.Core\NewLife.Core.csproj -f net10.0-windows -c Release -warnaserror
+        dotnet build NewLife.Core\NewLife.Core.csproj -f net11.0 -c Release -warnaserror
+        dotnet build NewLife.Core\NewLife.Core.csproj -f net11.0-windows -c Release -warnaserror
 
   # NativeAOT 冒烟矩阵：NativeAOT 官方不支持跨 OS 编译，每个 RID 用原生 runner 发布运行。
   # win-x64 / linux-x64 / linux-arm64 为阻断门禁；win-arm64、osx 双架构为观察期（continue-on-error），稳定全绿后逐项转阻断（见 Doc/AOT兼容性分析.md）

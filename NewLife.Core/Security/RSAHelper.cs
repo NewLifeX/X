@@ -130,7 +130,12 @@ public static class RSAHelper
     {
         var rsa = Create(pubKey);
 
+#if NETFRAMEWORK
+        // net45/net461/net462 无 RSAEncryptionPadding，沿用布尔重载（语义等价：true=OAEP，false=PKCS#1 v1.5）
         return rsa.Encrypt(data, fOAEP);
+#else
+        return rsa.Encrypt(data, fOAEP ? RSAEncryptionPadding.OaepSHA1 : RSAEncryptionPadding.Pkcs1);
+#endif
     }
 
     /// <summary>RSA私钥解密。仅用于加密少量数据</summary>
@@ -146,7 +151,12 @@ public static class RSAHelper
     {
         var rsa = Create(priKey);
 
+#if NETFRAMEWORK
+        // net45/net461/net462 无 RSAEncryptionPadding，沿用布尔重载（语义等价：true=OAEP，false=PKCS#1 v1.5）
         return rsa.Decrypt(data, fOAEP);
+#else
+        return rsa.Decrypt(data, fOAEP ? RSAEncryptionPadding.OaepSHA1 : RSAEncryptionPadding.Pkcs1);
+#endif
     }
     #endregion
 
