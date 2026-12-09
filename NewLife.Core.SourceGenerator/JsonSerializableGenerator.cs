@@ -128,12 +128,15 @@ public sealed class JsonSerializableGenerator : IIncrementalGenerator
         }
         builder.AppendLine("        }");
 
-        // 嵌套成员类型保留：DynamicDependency 只作用于其标注的成员，故集中挂在一个不被调用的锚点方法上
+        // 嵌套成员类型保留：DynamicDependency 只作用于其标注的成员，故集中挂在一个不被调用的锚点方法上；
+        // 锚点必须从 ModuleInitializer 调用才会被分析，交给裁剪器视为根
         if (deps.Count > 0)
         {
             foreach (var dep in deps)
                 builder.Append("        [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(").Append(dep).AppendLine("))]");
-            builder.AppendLine("        private static void KeepNestedTypes() { }");
+            builder.AppendLine("        internal static void KeepNestedTypes() { }");
+            builder.AppendLine("        [global::System.Runtime.CompilerServices.ModuleInitializer]");
+            builder.AppendLine("        internal static void KeepNestedTypesEntry() => KeepNestedTypes();");
         }
 
         builder.AppendLine("    }");

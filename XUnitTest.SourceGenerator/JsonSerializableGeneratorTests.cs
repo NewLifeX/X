@@ -255,6 +255,11 @@ public class Inner
         Assert.Contains("typeof(global::Inner)", text);
         Assert.Equal(1, CountOccurrences(text, "typeof(global::Inner)"));
 
+        // 保根锚点必须从模块初始化器可达，否则裁剪器视为不可达而丢弃
+        Assert.Contains("KeepNestedTypesEntry", text);
+        Assert.Contains("=> KeepNestedTypes();", text);
+        Assert.Equal(2, CountOccurrences(text, "[global::System.Runtime.CompilerServices.ModuleInitializer]"));
+
         // 生成文件本身可编译
         var errors = compilation.GetDiagnostics().Where(e => e.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, String.Join(Environment.NewLine, errors.Select(e => e.ToString())));
