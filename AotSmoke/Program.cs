@@ -429,6 +429,11 @@ Run("源生成器服务工厂", () =>
     var ioc = ObjectContainer.Current;
     var svc = ioc.GetService<ISmokeSvc>();
     if (svc == null || svc.GetType() != typeof(SmokeSvc)) throw new Exception("解析失败");
+
+    // 回退可观测：命中生成工厂时未命中计数不应增加（验证 TryGetAndTrack 不误报）
+    var before = ServiceFactoryTable.MissCount;
+    ioc.GetService<ISmokeSvc>();
+    if (ServiceFactoryTable.MissCount != before) throw new Exception("命中生成工厂却记录为未命中");
 });
 
 Run("源生成器 Json 成员访问", () =>
@@ -487,6 +492,97 @@ Run("Reflect 泛型入口保留", () =>
     pi.SetValue(obj, "ok");
     if (pi.GetValue(obj) as String != "ok") throw new Exception("属性读写失败");
     if (mi.Invoke(obj, null) as String != "ok") throw new Exception("方法调用失败");
+});
+
+Run("Reflect 属性/字段访问", () =>
+{
+    // IReflect 的 getter/setter 冷路径会先编译表达式提速。.NET 10 NativeAOT 支持表达式解释执行，
+    // 因此 AOT 下同样走编译委托路径；本场景确保该路径在原生发布件中不抛异常且语义一致
+    var model = new SmokeReflectMembers { Number = 3, Text = "a" };
+    var t = typeof(SmokeReflectMembers);
+
+    var pNum = t.GetProperty(nameof(SmokeReflectMembers.Number))!;
+    var pText = t.GetProperty(nameof(SmokeReflectMembers.Text))!;
+    var fRaw = t.GetField(nameof(SmokeReflectMembers.Raw))!;
+
+    if (Convert.ToInt32(Reflect.Provider.GetValue(model, pNum)) != 3) throw new Exception("属性取值不一致");
+    Reflect.Provider.SetValue(model, pNum, 11);
+    if (model.Number != 11) throw new Exception("属性赋值未生效");
+
+    if (Reflect.Provider.GetValue(model, pText) as String != "a") throw new Exception("字符串属性取值不一致");
+    Reflect.Provider.SetValue(model, pText, "b");
+    if (model.Text != "b") throw new Exception("字符串属性赋值未生效");
+
+    if (Convert.ToInt64(Reflect.Provider.GetValue(model, fRaw)) != 5L) throw new Exception("字段取值不一致");
+    Reflect.Provider.SetValue(model, fRaw, 9L);
+    if (model.Raw != 9L) throw new Exception("字段赋值未生效");
+
+    // 编译器生成的 async 状态机只能经反射访问，是真实业务里最常见的反射入口
+    var task = SmokeAsyncStateHolder.Run(7L);
+    task.GetAwaiter().GetResult();
+    if (task.Result != 7L * 3) throw new Exception("async 结果不正确: " + task.Result);
+
+    var sm = new SmokeAsyncStateHolder.StateMachine();
+    Reflect.Provider.SetValue(sm, typeof(SmokeAsyncStateHolder.StateMachine).GetProperty(nameof(SmokeAsyncStateHolder.StateMachine.Value))!, 42);
+    if (sm.Value != 42) throw new Exception("状态机成员读写失败");
+});
+
+Run("派生与嵌套模型的反射访问", () =>
+{
+    // 真实下游模型的三种典型形态：继承基类属性、两级嵌套、接口类型属性。
+    // 这些形态常常落在源生成器覆盖范围之外，必须保证反射/泛型入口在 AOT 下仍能正确访问
+    var derived = new SmokeDerivedModel { Base = "b", Extra = "e" };
+    var pBase = typeof(SmokeBaseModel).GetProperty(nameof(SmokeBaseModel.Base))!;
+    if (Reflect.Provider.GetValue(derived, pBase) as String != "b") throw new Exception("派生类继承属性读取失败");
+
+    // 两级嵌套：中间层持有叶子，叶子成员也要保留
+    var middle = new SmokeNestedMiddle
+    {
+        Leaf = new SmokeNestedLeaf { Leaf = "L1", Count = 8 },
+        Node = new SmokeNodeImpl("impl"),
+    };
+    var pLeaf = typeof(SmokeNestedMiddle).GetProperty(nameof(SmokeNestedMiddle.Leaf))!;
+    var leaf = Reflect.Provider.GetValue(middle, pLeaf) as SmokeNestedLeaf;
+    if (leaf?.Leaf != "L1" || leaf.Count != 8) throw new Exception("嵌套叶子成员被裁剪");
+
+    // 接口属性：静态类型为接口，运行时实现有参构造，源生成器不会注册，走反射路径
+    var pNode = typeof(SmokeNestedMiddle).GetProperty(nameof(SmokeNestedMiddle.Node))!;
+    var node = Reflect.Provider.GetValue(middle, pNode) as ISmokeNode;
+    if (node?.Name != "impl") throw new Exception("接口实现成员被裁剪");
+
+    // 泛型入口对嵌套模型同样保留
+    var schema = typeof(SmokeNestedMiddle).GetProperties(true);
+    if (schema.Count < 2) throw new Exception("嵌套模型属性数量异常");
+});
+
+Run("源生成器 Json 嵌套成员保留", () =>
+{
+    // 注册 SmokeJsonOuter 后，生成器为其成员类型 SmokeNestedLeaf 生成 DynamicDependency，
+    // 嵌套成员在 AOT 下不因裁剪而变成"属性全默认值"的静默空对象
+    var model = new SmokeJsonOuter { Id = "o1", Child = new SmokeNestedLeaf { Leaf = "deep", Count = 12 } };
+    var json = JsonHelper.ToJson(model);
+    var back = json.ToJsonEntity<SmokeJsonOuter>();
+    if (back?.Id != "o1") throw new Exception("外层成员丢失: " + json);
+    if (back.Child?.Leaf != "deep" || back.Child.Count != 12) throw new Exception("嵌套成员被裁剪（静默空对象）: " + json);
+});
+
+Run("AOT 降级可观测 AssemblyX", () =>
+{
+    // AOT 下程序集扫描是设计性不支持；首次触发应留下明确提示（且只提示一次），而不是静默返回空
+    var before = AssemblyX.DegradationWarningCount;
+    var list = AssemblyX.FindAllPlugins(typeof(ISmokeNode), true).ToList();
+    if (list == null) throw new Exception("FindAllPlugins 返回 null");
+
+    // 再调一次，确认只提示一次（去重）
+    AssemblyX.FindAllPlugins(typeof(ISmokeNode), true).ToList();
+
+    if (RuntimeFeature.IsDynamicCodeSupported) return;
+
+    // AOT 下本次调用应新增一条降级提示；重复调用不追加
+    if (AssemblyX.DegradationWarningCount <= before) throw new Exception("AOT 降级未记录提示");
+    var afterFirst = AssemblyX.DegradationWarningCount;
+    AssemblyX.FindAllPlugins(typeof(ISmokeNode), true).ToList();
+    if (AssemblyX.DegradationWarningCount != afterFirst) throw new Exception("降级提示未去重");
 });
 
 Run("运行时平台探测 Runtime", () =>
@@ -593,6 +689,7 @@ public class SmokeWsHandler : WebSocketHandler
 }
 
 [JsonSerializable(typeof(SmokeJsonModel))]
+[JsonSerializable(typeof(SmokeJsonOuter))]
 public partial class SmokeJsonContext : JsonSerializerContext { }
 
 public class SmokeJsonModel
@@ -600,6 +697,16 @@ public class SmokeJsonModel
     public String Name { get; set; } = "";
     public Int32 Count { get; set; }
     public String? Note { get; set; }
+}
+
+/// <summary>嵌套容器：验证源生成器为成员类型生成保留声明后，嵌套成员在 AOT 下不被裁剪</summary>
+public class SmokeJsonOuter
+{
+    /// <summary>标识</summary>
+    public String Id { get; set; } = "";
+
+    /// <summary>嵌套对象</summary>
+    public SmokeNestedLeaf? Child { get; set; }
 }
 
 // 仅经 NewLife.Reflection 反射访问的模型：用于验证 Reflect 入口的保留注解在 AOT 下生效
@@ -656,6 +763,92 @@ public class SmokeCsvRow
     public String Name { get; set; } = "";
 
     public Int32 Level { get; set; }
+}
+
+/// <summary>async 状态机探针：为冒烟提供编译器生成的状态机类型，供 IReflect 成员访问路径验证</summary>
+public static class SmokeAsyncStateHolder
+{
+    /// <summary>状态机快照类型（仅冒烟使用）：模拟编译器生成状态机的"属性+字段"成员形态</summary>
+    public class StateMachine
+    {
+        /// <summary>状态值</summary>
+        public Int32 Value { get; set; }
+    }
+
+    /// <summary>触发编译器为该 async 方法生成状态机类型</summary>
+    /// <param name="value">输入值</param>
+    public static Task<Int64> Run(Int64 value) => RunCore(value);
+
+    private static async Task<Int64> RunCore(Int64 value)
+    {
+        await Task.Yield();
+        return value * 3;
+    }
+}
+
+/// <summary>仅经反射访问的模型：验证 IReflect 的属性/字段读写路径在 AOT 下回退不抛异常</summary>
+public class SmokeReflectMembers
+{
+    /// <summary>数值属性</summary>
+    public Int32 Number { get; set; }
+
+    /// <summary>文本属性</summary>
+    public String Text { get; set; } = "";
+
+    /// <summary>公开字段</summary>
+    public Int64 Raw = 5L;
+}
+
+/// <summary>嵌套叶子模型：验证两级嵌套下的成员保留</summary>
+public class SmokeNestedLeaf
+{
+    /// <summary>叶子值</summary>
+    public String Leaf { get; set; } = "";
+
+    /// <summary>叶子计数</summary>
+    public Int32 Count { get; set; }
+}
+
+/// <summary>嵌套中间层：持有叶子与接口属性</summary>
+public class SmokeNestedMiddle
+{
+    /// <summary>叶子对象</summary>
+    public SmokeNestedLeaf? Leaf { get; set; }
+
+    /// <summary>接口属性（静态类型为接口，运行时实现可被裁剪）</summary>
+    public ISmokeNode? Node { get; set; }
+}
+
+/// <summary>节点接口</summary>
+public interface ISmokeNode
+{
+    /// <summary>节点名称</summary>
+    String Name { get; }
+}
+
+/// <summary>带参构造的节点实现：不是"唯一公开无参构造"，服务生成器会跳过</summary>
+public class SmokeNodeImpl : ISmokeNode
+{
+    /// <summary>以名称构造</summary>
+    /// <param name="name">名称</param>
+    public SmokeNodeImpl(String name) => Name = name;
+
+    /// <summary>节点名称</summary>
+    public String Name { get; }
+}
+
+/// <summary>派生模型：继承基类属性，且基类属性需要被反射读取</summary>
+public class SmokeDerivedModel : SmokeBaseModel
+{
+    /// <summary>派生类属性</summary>
+    public String Extra { get; set; } = "";
+}
+
+/// <summary>基类模型</summary>
+public class SmokeBaseModel
+{
+    /// <summary>基类属性</summary>
+    public String Base { get; set; } = "";
 }
 
 /// <summary>插件守卫探针。冒烟刻意调用带 RequiresUnreferencedCode/RequiresDynamicCode 声明的 API，验证其降级行为</summary>

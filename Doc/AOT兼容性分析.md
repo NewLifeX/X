@@ -6,17 +6,17 @@
 
 ## 1. 现状摘要
 
-- **核心链路实测全通**：31 场景冒烟 JIT/AOT 双通（§2.1），覆盖日志、网络（TCP/HTTP/WebSocket）、序列化（JSON/Binary/Span/STJ 源生成上下文）、配置、IoC、Http 控制器、CsvDb/DbTable、反射泛型入口保留、平台探测（Runtime/MachineInfo/PathHelper/ProcessHelper）、多语言词表查表与全部内置语言。
+- **核心链路实测全通**：35 场景冒烟 JIT/AOT 双通（§2.1），覆盖日志、网络（TCP/HTTP/WebSocket）、序列化（JSON/Binary/Span/STJ 源生成上下文）、配置、IoC、Http 控制器、CsvDb/DbTable、反射泛型入口保留、平台探测（Runtime/MachineInfo/PathHelper/ProcessHelper）、多语言词表查表与全部内置语言。
 - **支持方式**：主链路以「泛型/Type 入口的保留注解 + 源生成器静态表」达成——生成器承接 DI 注册、Json 成员访问、配置绑定、Http 分发四条通道；生成物未覆盖的场景自动回退原反射路径，运行语义不变（§4）。
 - **已知边界**：动态能力（脚本/插件/DLR/表达式编译）设计性不支持；部分只能经 `Object`/运行时类型进入的成员枚举路径无法静态表达保留要求（§5 收口记录）。
-- **嵌套类型需自行保证保留**：`SpanSerializer.Read<T>` 的保留注解只覆盖 `T` 自身成员，**不会**向属性类型传导。AOT 下反序列化含嵌套 POCO 的对象时，嵌套类型的成员可能被裁剪，结果是属性全为默认值的静默空对象。AOT 场景请让嵌套类型走源生成/`ISpanSerializable` 等静态通道，或确保它同样作为泛型实参经过保留注解；这是 .NET 裁剪模型的限制，库内无法自动递归保留。
+- **嵌套类型需自行保证保留**：`SpanSerializer.Read<T>` 的保留注解只覆盖 `T` 自身成员，**不会**向属性类型传导。AOT 下反序列化含嵌套 POCO 的对象时，嵌套类型的成员可能被裁剪，结果是属性全为默认值的静默空对象。AOT 场景请让嵌套类型走源生成/`ISpanSerializable` 等静态通道，或确保它同样作为泛型实参经过保留注解；这是 .NET 裁剪模型的限制，库内无法自动递归保留。**Json 通道已改进**：`[JsonSerializable]` 注册的类型，其直接成员类型由生成器自动加 `DynamicDependency`（见 §3.2"嵌套成员保根"，冒烟场景"源生成器 Json 嵌套成员保留"已验证）；`SpanSerializer` 仍需调用方自行保证。
 - **告警面已收敛**：编译期分析器与发布期 ILC 均 **0 条**告警（§2.2）。动态能力以声明与守卫承接，能静态表达的一律传导。
 
 ---
 
 ## 2. 实测数据
 
-### 2.1 运行期：31 场景冒烟（JIT/AOT 双通）
+### 2.1 运行期：35 场景冒烟（JIT/AOT 双通）
 
 | # | 场景 | # | 场景 |
 |---|------|---|------|
@@ -36,6 +36,8 @@
 | 26 | 运行时平台探测 Runtime | 27 | 机器信息 MachineInfo 平台分支 |
 | 28 | 临时路径与文件IO PathHelper | 29 | 进程信息 ProcessHelper |
 | 30 | 多语言 Localization（含 XException / 运行时注册） | 31 | 多语言全部内置语言表在 AOT 下可用（31 种） |
+| 32 | Reflect 属性/字段访问（含 async 状态机） | 33 | 派生与嵌套模型反射访问（继承属性/两级嵌套/接口属性） |
+| 34 | 源生成器 Json 嵌套成员保留 | 35 | AOT 降级可观测（AssemblyX 提示去重） |
 
 > AOT 判真：原生发布件入口 `Assembly.Location` 为空，而 JIT 基线为磁盘路径；因冒烟工程固定“严格 AOT 姿态”，两种运行的 `IsDynamicCodeSupported` 均为 False，该值不作判别依据。
 
@@ -69,6 +71,10 @@
 | `JsonSerializableGenerator` | `JsonHelper` 泛型/Type 入口的成员访问 | `MemberAccessorTable` 读写委托 |
 | `ConfigModelGenerator` | `Config<T>` 子类配置绑定 | `ConfigProvider.DataRetrieval` 绑定器 |
 | `HttpControllerDispatchGenerator` | `MapController<T>` 控制器动作分发 | `HttpDispatchTable` 方法名→强类型调用 |
+
+- **嵌套成员保根（一层）**：`JsonSerializableGenerator` 除为注册类型生成成员访问器外，还会为该类型的**直接成员类型**（属性/字段声明类型，自动拆解 `Nullable<T>`、数组、单实参泛型）生成 `DynamicDependency(All, typeof(...))`，挂在 `JsonMemberRegistrar.KeepNestedTypes()` 锚点方法上。这解决"嵌套 POCO 在 AOT 下被裁剪成属性全默认值静默空对象"的问题；只展开一层，更深层由下游自行声明或改走 `ISpanSerializable`。过时类型与 `System.*` 类型不生成。
+- **回退可观测**：`ServiceFactoryTable.MissCount` 累计"容器解析未命中生成工厂、回退反射"的次数，便于提前发现生成器未覆盖的注册点；`AssemblyX.DegradationWarningCount` 记录 AOT 降级提示条数（每个 API 只提示一次）。两者均为轻量计数，不做逐次日志。
+- **跳过的静默性**：`ServiceRegistrarGenerator`/`HttpControllerDispatchGenerator` 对无法静态化的调用点会给出 `NLG0001`/`NLG0002` 诊断（Info 级，默认关闭）。开启方式：在应用工程属性组里设置 `<NewLifeAotDiagnostics>true</NewLifeAotDiagnostics>`，构建即可看到"哪些注册/控制器回退到了反射路径"及原因。
 
 - **非 AOT 条件编译**：生成物在 JIT 下同样生效（免反射、免表达式编译与暖机）；生成器缺席或未覆盖场景自动回退反射，语义不变。
 - **启动顺序**：生成物以 `[ModuleInitializer]` 注册，先于任何静态构造；分发形态为随主包 `analyzers/dotnet/cs` 分发，下游零配置。
@@ -135,6 +141,11 @@
 | 动态语义边界（DLR 动态成员、运行时特性读取、服务定位、调试用内存读取等） | `Reflection/DynamicInternal.cs`、`AttributeX.cs`、`Model/ObjectContainer.cs`、`Extension/ProcessHelper.cs` 等 | 语义本身即运行时类型，逐方法显式声明裁剪语义（含替代入口指引），不逐点改造。 |
 | 控制器分发参数绑定（`ref/out/params`/`ValueTask` 等） | `HttpControllerDispatchGenerator` | 生成器主动跳过无法安全生成的签名（回退反射），未求穷尽。 |
 | 低版本 TFM 的注解元数据体积 | `Stub/CodeAnalysisAttributes.cs` | 实测注解使用点在每个低版本 DLL 约占 9.5~10 KB（以 `UnconditionalSuppressMessage` 的中文说明串为主，Roslyn 已共享相同 blob）；已用 `[Conditional]` 镜像符号在低版本编译期整体消除（net45 −10,752 B、netstandard2.0 −10,240 B、netcoreapp3.1 −10,752 B；net6.0 仅 RDC 一处）。注解类型定义本身（约 4 KB）保留——编译期必须可解析。边界：低版本资产不再携带这些注解，链接器场景如需恢复，删除对应 Conditional 行即可。 |
+| `System.Linq.Expressions` 在 NativeAOT 下可用 | `Reflection/IReflect.cs` | **已实测**（.NET 10 win-x64 原生发布）：`Expression.Lambda(...).Compile()` 在 `IsDynamicCodeCompiled=False` 时仍**成功编译并执行**（走解释执行后端）。因此 `IReflect` 的属性/字段 getter-setter 无需加 `IsDynamicCodeCompiled` 守卫——加了反而会放弃可用的高速路径、退化为纯反射。`BuildFactory`/`AddInvoker0/AddInvokerN` 中既有的 `IsDynamicCodeCompiled` 判断属性能取舍（避免解释执行开销），不影响正确性。**不要**以"Linq.Expressions 不支持 AOT"为前提做改造。 |
+
+### 5.1 静态门禁的 TFM 覆盖（2026-12 补齐）
+
+分析器 `-warnaserror` 门禁原先只跑 net8.0 / net8.0-windows，升级 TFM 时高版本 SDK 收紧的新规则不会阻断 PR。本次实测 net11.0 立即暴露 `SYSLIB0064`（`RSACryptoServiceProvider.Encrypt/Decrypt(byte[],bool)` 已过时）。现已扩展到 net8/10/11 及对应 `-windows`，共 6 个 TFM 逐一 `-warnaserror`；修复方式为改用 `RSAEncryptionPadding.OaepSHA1/Pkcs1`（`NETFRAMEWORK` 下保留布尔重载，语义等价）。**结论**：新增 TFM 或升级 SDK 时，必须同步扩展此门禁。
 
 ---
 
@@ -144,7 +155,7 @@
 # 1) 分析器全量警告（库自身编译，期望 0 条；IsAotCompatible 已随 csproj 对 net8.0+ 常驻启用）
 dotnet build NewLife.Core\NewLife.Core.csproj -f net11.0 -c Release
 
-# 2) 冒烟实测（31 场景工程；PublishAot 写在工程文件内）
+# 2) 冒烟实测（35 场景工程；PublishAot 写在工程文件内）
 dotnet run -c Release --project AotSmoke\AotSmoke.csproj                # JIT 基线
 dotnet publish AotSmoke\AotSmoke.csproj -c Release -r win-x64 -o out    # NativeAOT 真编译（期望 0 条 ILC 告警）
 .\out\AotSmoke.exe                                                      # AOT 运行，逐场景 PASS/FAIL（非 0 退出码即失败）

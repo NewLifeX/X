@@ -415,7 +415,11 @@ public class AssemblyX
         }
         if (!isLoadAssembly) yield break;
         // NativeAOT 不能加载新的托管程序集，且没有“仅反射”程序集概念，外部插件目录扫描整体跳过
-        if (!IsDynamicCodeSupported) yield break;
+        if (!IsDynamicCodeSupported)
+        {
+            WarnOnce("FindAllPlugins", "NativeAOT/trimmed: external assembly scanning is skipped; returned plugins are limited to statically referenced assemblies.");
+            yield break;
+        }
 
         foreach (var item in ReflectionOnlyGetAssemblies())
         {
@@ -466,6 +470,19 @@ public class AssemblyX
             return true;
 #endif
         }
+    }
+
+    private static readonly ConcurrentDictionary<String, Byte> _warned = new(StringComparer.Ordinal);
+
+    /// <summary>已记录的 AOT 降级提示次数。用于诊断与测试，确认降级路径被触发且只提示一次</summary>
+    public static Int32 DegradationWarningCount => _warned.Count;
+
+    // AOT 降级只在首次触发时提示一次，避免高频调用刷屏；同时让调用方区分"能力不支持"与"确实没有"
+    private static void WarnOnce(String api, String message)
+    {
+        if (!_warned.TryAdd(api, 0)) return;
+
+        XTrace.WriteLine("[{0}] {1}", api, message);
     }
 
     /// <summary>取调用方程序集。NativeAOT 不支持该能力，返回空</summary>
