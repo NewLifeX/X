@@ -2,6 +2,7 @@
 using NewLife;
 using NewLife.Data;
 using NewLife.Log;
+using NewLife.Reflection;
 using NewLife.Serialization;
 using Xunit;
 
@@ -393,5 +394,158 @@ public class JsonWriterTests
         Assert.NotNull(dic);
         Assert.Equal("Hello\u0001World", dic["Name"]);
         Assert.Equal("智能Stone", dic["Password"]);
+    }
+
+    [Fact]
+    [DisplayName("已登记成员访问器的类型走静态委托写出，成员集合与反射一致")]
+    public void RegisteredAccessor_Preferred()
+    {
+        MemberAccessorTable.Clear(typeof(RegisteredModel));
+
+        // 未登记时走反射，作为期望值
+        var expectedWriter = new JsonWriter();
+        expectedWriter.Write(new RegisteredModel { Id = 7, Name = "a\"b", Tags = ["x"] });
+        var expected = expectedWriter.GetString();
+        var expectedDic = new JsonParser(expected).Decode() as IDictionary<String, Object?>;
+        Assert.NotNull(expectedDic);
+        Assert.True(expectedDic.ContainsKey("Name"));
+        Assert.True(expectedDic.ContainsKey("Tags"));
+
+        // 仅登记部分成员，其余成员仍应输出
+        MemberAccessorTable.Register(typeof(RegisteredModel), "Id", o => ((RegisteredModel)o).Id, null);
+
+        try
+        {
+            var writer = new JsonWriter();
+            writer.Write(new RegisteredModel { Id = 7, Name = "a\"b", Tags = ["x"] });
+            var str = writer.GetString();
+            var dic = new JsonParser(str).Decode() as IDictionary<String, Object?>;
+            Assert.NotNull(dic);
+
+            // 转义、集合与类型转换由写出器统一处理，静态委托只负责取值
+            Assert.Equal(expectedDic.Keys.Count, dic.Keys.Count);
+            foreach (var key in expectedDic.Keys)
+                Assert.Equal(expectedDic[key] + "", dic[key] + "");
+        }
+        finally
+        {
+            MemberAccessorTable.Clear(typeof(RegisteredModel));
+        }
+    }
+
+    [Fact]
+    [DisplayName("取值委托抛 MissingMemberException 时回退反射，不丢成员")]
+    public void RegisteredAccessor_SkippedOnFailure()
+    {
+        MemberAccessorTable.Clear(typeof(RegisteredModel));
+
+        // 访问器指向实际不存在的成员，取值时抛 MissingMemberException，应回退反射而不是让整个序列化失败
+        MemberAccessorTable.Register(typeof(RegisteredModel), "Gone", o => throw new MissingMemberException("Gone"), null);
+        MemberAccessorTable.Register(typeof(RegisteredModel), "Id", o => ((RegisteredModel)o).Id, null);
+
+        try
+        {
+            var writer = new JsonWriter();
+            writer.Write(new RegisteredModel { Id = 1, Name = "n" });
+            var str = writer.GetString();
+
+            // Id 取自静态委托，Name/Tags 回退反射，未登记成员不能丢
+            Assert.Equal("""{"Id":1,"Name":"n","Tags":[]}""", str);
+        }
+        finally
+        {
+            MemberAccessorTable.Clear(typeof(RegisteredModel));
+        }
+    }
+
+    [Fact]
+    [DisplayName("取值委托抛其他异常时照常向外抛出，不静默吞掉")]
+    public void RegisteredAccessor_OtherExceptionPropagates()
+    {
+        MemberAccessorTable.Clear(typeof(RegisteredModel));
+        MemberAccessorTable.Register(typeof(RegisteredModel), "Id", o => throw new InvalidOperationException("boom"), null);
+
+        try
+        {
+            var writer = new JsonWriter();
+            var ex = Assert.Throws<InvalidOperationException>(() => writer.Write(new RegisteredModel { Id = 1 }));
+            Assert.Equal("boom", ex.Message);
+        }
+        finally
+        {
+            MemberAccessorTable.Clear(typeof(RegisteredModel));
+        }
+    }
+
+    [Fact]
+    [DisplayName("仅基类登记访问器时，按基类入口序列化派生实例仍能取到基类成员")]
+    public void RegisteredAccessor_BaseDeclaredMember()
+    {
+        MemberAccessorTable.Clear(typeof(RegisteredDerived));
+
+        // 生成器把基类成员登记到派生类型，这里只登记到基类，模拟按基类入口取值的场景
+        MemberAccessorTable.Register(typeof(RegisteredBase), "Id", o => ((RegisteredBase)o).Id, null);
+
+        try
+        {
+            var writer = new JsonWriter();
+            writer.Write((RegisteredBase)new RegisteredDerived { Id = 2, Extra = "x" });
+            var str = writer.GetString();
+
+            Assert.Equal("""{"Id":2,"Extra":"x"}""", str);
+        }
+        finally
+        {
+            MemberAccessorTable.Clear(typeof(RegisteredBase));
+        }
+    }
+
+    [Fact]
+    [DisplayName("登记访问器的类型仍按反射元数据忽略不参与序列化的成员")]
+    public void RegisteredAccessor_HonorIgnoreAttribute()
+    {
+        MemberAccessorTable.Clear(typeof(IgnoreModel));
+        MemberAccessorTable.Register(typeof(IgnoreModel), "Id", o => ((IgnoreModel)o).Id, null);
+        MemberAccessorTable.Register(typeof(IgnoreModel), "Secret", o => ((IgnoreModel)o).Secret, null);
+
+        try
+        {
+            var writer = new JsonWriter();
+            writer.Write(new IgnoreModel { Id = 1, Secret = "s", Name = "n" });
+            var str = writer.GetString();
+
+            Assert.Equal("""{"Id":1,"Name":"n"}""", str);
+        }
+        finally
+        {
+            MemberAccessorTable.Clear(typeof(IgnoreModel));
+        }
+    }
+
+    class RegisteredModel
+    {
+        public Int32 Id { get; set; }
+        public String Name { get; set; }
+        public String[] Tags { get; set; } = [];
+    }
+
+    class RegisteredBase
+    {
+        public Int32 Id { get; set; }
+    }
+
+    class RegisteredDerived : RegisteredBase
+    {
+        public String Extra { get; set; }
+    }
+
+    class IgnoreModel
+    {
+        public Int32 Id { get; set; }
+
+        [System.Runtime.Serialization.IgnoreDataMember]
+        public String Secret { get; set; }
+
+        public String Name { get; set; }
     }
 }

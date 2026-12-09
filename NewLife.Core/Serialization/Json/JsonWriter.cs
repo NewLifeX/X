@@ -319,6 +319,9 @@ public class JsonWriter
             return;
         }
 
+        // 源生成登记的成员访问器：命中时按静态委托取值，未登记的成员继续走反射，成员集合、忽略特性与命名仍以元数据为准
+        var hasRegistered = MemberAccessorTable.HasAccessors(obj.GetType());
+
         // 字典数据源
         if (obj is IDictionarySource source)
         {
@@ -342,6 +345,10 @@ public class JsonWriter
         {
             if (IgnoreReadOnlyProperties && pi.CanRead && !pi.CanWrite) continue;
 
+            // 访问器表只存名称，忽略特性只能按元数据判定；元数据被裁剪时特性同样消失，保持反射原有行为
+            if (hasRegistered && MemberAccessorTable.IsIgnored(pi)) continue;
+
+            // 已登记成员走静态委托，未登记成员回退反射
             var value = obj is IModel src ? src[pi.Name] : MemberAccessorTable.GetValue(obj, t, pi);
             if (!Options.IgnoreNullValues || !IsNull(value))
             {
