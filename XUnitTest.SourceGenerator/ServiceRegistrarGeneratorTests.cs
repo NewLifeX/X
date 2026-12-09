@@ -119,6 +119,29 @@ public class Consumer
 
         Assert.Empty(sources);
     }
+
+    /// <summary>开启 NewLifeAotDiagnostics 时，跳过项输出 NLG0001 提示（默认关闭不打扰）</summary>
+    [Fact(DisplayName = "跳过项按开关输出诊断")]
+    public void ReportsSkipDiagnosticsWhenEnabled()
+    {
+        var props = new Dictionary<String, String> { ["NewLifeAotDiagnostics"] = "true" };
+        var (_, result) = GeneratorTestHost.RunWithAdditionalTexts(
+            new ServiceRegistrarGenerator(), FullSource, "TestAsm", ["NET5_0_OR_GREATER"], [], props);
+
+        var diagnostics = result.Diagnostics.Where(e => e.Id == "NLG0001").ToList();
+        Assert.NotEmpty(diagnostics);
+        // 未跳过（可用）的类型不应出现诊断
+        Assert.DoesNotContain(diagnostics, e => e.GetMessage(System.Globalization.CultureInfo.InvariantCulture).Contains("Foo,"));
+    }
+
+    /// <summary>未开启 NewLifeAotDiagnostics 时不输出任何诊断</summary>
+    [Fact(DisplayName = "默认不输出诊断")]
+    public void NoDiagnosticsByDefault()
+    {
+        var (_, result) = GeneratorTestHost.RunWithSymbols(new ServiceRegistrarGenerator(), FullSource, ["NET5_0_OR_GREATER"]);
+
+        Assert.DoesNotContain(result.Diagnostics, e => e.Id.StartsWith("NLG"));
+    }
     #endregion
 
     #region 辅助

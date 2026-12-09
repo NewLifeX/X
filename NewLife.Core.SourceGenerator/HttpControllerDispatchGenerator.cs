@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -31,13 +31,33 @@ public sealed class HttpControllerDispatchGenerator : IIncrementalGenerator
     /// <param name="context">生成上下文</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var enabled = context.AnalyzerConfigOptionsProvider
+            .Select(static (o, _) => GeneratorDiagnostics.IsEnabled(o));
+
         var candidates = context.SyntaxProvider
             .CreateSyntaxProvider(IsCandidate, Extract)
-            .Where(static x => x != null);
+            .Where(static x => x != null)
+            .Combine(enabled);
 
         var combined = context.CompilationProvider.Combine(candidates.Collect());
 
-        context.RegisterSourceOutput(combined, static (spc, pair) => Emit(spc, pair.Left, pair.Right));
+        context.RegisterSourceOutput(combined, static (spc, pair) =>
+        {
+            var (compilation, items) = pair;
+
+            // 生成只取已静态化的控制器片段
+            Emit(spc, compilation, items.Select(static x => (String?)x!.Item1!.Value.Fragment).ToImmutableArray());
+
+            // 诊断提示按开关输出：哪些控制器回退到反射分发
+            foreach (var item in items)
+            {
+                if (!item!.Item2) continue;
+
+                var info = item.Item1!.Value;
+                if (info.SkipReason == null) continue;
+                spc.ReportDiagnostic(Diagnostic.Create(GeneratorDiagnostics.ControllerDispatchSkipped, info.Location, info.Name, info.SkipReason));
+            }
+        });
     }
     #endregion
 
@@ -52,7 +72,7 @@ public sealed class HttpControllerDispatchGenerator : IIncrementalGenerator
     }
 
     // 语义提取：确认是 HttpServer.MapController，取控制器类型并生成该控制器的分发代码片段（片段形如"类型全名 + 成员代码"，字符串模型对增量缓存友好）
-    private static String? Extract(GeneratorSyntaxContext context, CancellationToken token)
+    private static CandidateInfo? Extract(GeneratorSyntaxContext context, CancellationToken token)
     {
         var inv = (InvocationExpressionSyntax)context.Node;
         var model = context.SemanticModel;
@@ -69,7 +89,41 @@ public sealed class HttpControllerDispatchGenerator : IIncrementalGenerator
         else if (inv.ArgumentList.Arguments.Count > 0 && inv.ArgumentList.Arguments[0].Expression is TypeOfExpressionSyntax typeOf)
             controller = model.GetTypeInfo(typeOf.Type, token).Type as INamedTypeSymbol;
 
-        return controller == null ? null : BuildFragment(controller, model.Compilation);
+        if (controller == null) return null;
+
+        var name = controller.ToDisplayString(MemberLineBuilder.Format);
+        var fragment = BuildFragment(controller, model.Compilation);
+        var reason = fragment == null ? DescribeSkip(controller, model.Compilation) : null;
+        return new CandidateInfo(name, fragment, reason, inv.GetLocation());
+    }
+
+    // 归纳跳过原因，用于 NLG0002 提示
+    private static String DescribeSkip(INamedTypeSymbol controller, Compilation compilation)
+    {
+        if (controller.TypeKind != TypeKind.Class) return "not a class";
+        if (controller.IsStatic) return "static controller";
+        if (controller.IsAbstract) return "abstract controller";
+        if (controller.IsUnboundGenericType) return "open generic controller";
+        if (MemberLineBuilder.HasTypeParameters(controller)) return "generic controller";
+        if (!compilation.IsSymbolAccessibleWithin(controller, compilation.Assembly)) return "controller not accessible from this assembly";
+        return "no public action methods could be statically dispatched";
+    }
+
+    // 控制器候选。Fragment 为 null 表示无法静态化，Reason 给出原因
+    private readonly struct CandidateInfo
+    {
+        public readonly String Name;
+        public readonly String? Fragment;
+        public readonly String? SkipReason;
+        public readonly Location Location;
+
+        public CandidateInfo(String name, String? fragment, String? skipReason, Location location)
+        {
+            Name = name;
+            Fragment = fragment;
+            SkipReason = skipReason;
+            Location = location;
+        }
     }
     #endregion
 

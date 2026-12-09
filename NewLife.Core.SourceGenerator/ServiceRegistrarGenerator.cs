@@ -39,13 +39,34 @@ public sealed class ServiceRegistrarGenerator : IIncrementalGenerator
     /// <param name="context">生成上下文</param>
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var enabled = context.AnalyzerConfigOptionsProvider
+            .Select(static (o, _) => GeneratorDiagnostics.IsEnabled(o));
+
         var candidates = context.SyntaxProvider
             .CreateSyntaxProvider(IsCandidate, Extract)
             .Where(static x => x != null);
 
-        var combined = context.CompilationProvider.Combine(candidates.Collect());
+        var combined = context.CompilationProvider
+            .Combine(candidates.Collect())
+            .Combine(enabled);
 
-        context.RegisterSourceOutput(combined, static (spc, pair) => Emit(spc, pair.Left, pair.Right));
+        context.RegisterSourceOutput(combined, static (spc, pair) =>
+        {
+            var (left, gate) = pair;
+            var items = left.Right!;
+
+            // 生成只取已静态化的类型名（跳过项不进生成流）
+            Emit(spc, left.Left, items.Where(static x => x!.Value.SkipReason == null).Select(static x => (String?)x!.Value.Name).ToImmutableArray());
+
+            // 诊断提示按开关输出：哪些调用点回退到反射路径
+            if (!gate) return;
+            foreach (var item in items)
+            {
+                var info = item!.Value;
+                if (info.SkipReason == null) continue;
+                spc.ReportDiagnostic(Diagnostic.Create(GeneratorDiagnostics.ServiceFactorySkipped, info.Location, info.Name, info.SkipReason));
+            }
+        });
     }
     #endregion
 
@@ -77,7 +98,7 @@ public sealed class ServiceRegistrarGenerator : IIncrementalGenerator
     }
 
     // 语义提取：确认是容器注册扩展方法，取实现类型；返回全限定名（增量缓存友好，不缓存符号）
-    private static String? Extract(GeneratorSyntaxContext context, CancellationToken token)
+    private static CandidateInfo? Extract(GeneratorSyntaxContext context, CancellationToken token)
     {
         var inv = (InvocationExpressionSyntax)context.Node;
         var model = context.SemanticModel;
@@ -104,37 +125,59 @@ public sealed class ServiceRegistrarGenerator : IIncrementalGenerator
                 impl = model.GetTypeInfo(typeOf.Type, token).Type as INamedTypeSymbol;
         }
 
-        if (impl == null || !IsGeneratable(impl, model.Compilation)) return null;
+        if (impl == null) return null;
 
-        return impl.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        var name = impl.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        return new CandidateInfo(name, GetSkipReason(impl, model.Compilation), inv.GetLocation());
     }
 
     // 可生成条件：唯一公开无参构造（与容器"选参数最多的可用构造"原路径语义一致），且当前程序集可访问
-    private static Boolean IsGeneratable(INamedTypeSymbol impl, Compilation compilation)
+    private static Boolean IsGeneratable(INamedTypeSymbol impl, Compilation compilation) => GetSkipReason(impl, compilation) == null;
+
+    // 返回无法静态化的原因；可生成时返回 null。原因用于 NLG0001 提示，帮助下游定位"为什么回退反射"
+    private static String? GetSkipReason(INamedTypeSymbol impl, Compilation compilation)
     {
-        if (impl.TypeKind != TypeKind.Class || impl.IsStatic || impl.IsAbstract) return false;
-        if (impl.IsUnboundGenericType) return false;
+        if (impl.TypeKind != TypeKind.Class) return "not a class";
+        if (impl.IsStatic) return "static type";
+        if (impl.IsAbstract) return "abstract type";
+        if (impl.IsUnboundGenericType) return "open generic type";
 
         var hasPublicCtor = false;
         foreach (var ctor in impl.InstanceConstructors)
         {
             if (ctor.DeclaredAccessibility != Accessibility.Public) continue;
-            if (ctor.Parameters.Length > 0) return false;
+            if (ctor.Parameters.Length > 0) return "public constructor requires parameters";
 
             hasPublicCtor = true;
         }
-        if (!hasPublicCtor) return false;
+        if (!hasPublicCtor) return "no public parameterless constructor";
 
         // 生成代码位于当前程序集，保证类型引用与构造调用均合法（避免生成编译错误）
-        return compilation.IsSymbolAccessibleWithin(impl, compilation.Assembly);
+        if (!compilation.IsSymbolAccessibleWithin(impl, compilation.Assembly)) return "type not accessible from this assembly";
+
+        return null;
+    }
+
+    // 候选实施类型。SkipReason 为 null 表示已静态化，非 null 表示回退反射并附带原因
+    private readonly struct CandidateInfo
+    {
+        public readonly String Name;
+        public readonly String? SkipReason;
+        public readonly Location Location;
+
+        public CandidateInfo(String name, String? skipReason, Location location)
+        {
+            Name = name;
+            SkipReason = skipReason;
+            Location = location;
+        }
     }
     #endregion
 
     #region 产出
     // 输出生成源码。仅 .NET 5+（含模块初始化器）且在可用语言版本下生成
     private static void Emit(SourceProductionContext context, Compilation compilation, ImmutableArray<String?> items)
-    {
-        if (items.IsDefaultOrEmpty) return;
+    {        if (items.IsDefaultOrEmpty) return;
 
         var set = new SortedSet<String>(StringComparer.Ordinal);
         foreach (var item in items)

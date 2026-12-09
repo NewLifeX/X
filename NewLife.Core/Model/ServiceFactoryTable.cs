@@ -34,5 +34,22 @@ public static class ServiceFactoryTable
     /// <param name="type">实现类型</param>
     /// <returns>工厂委托，未注册时返回 null</returns>
     public static Func<Object>? TryGet(Type type) => _factories.TryGetValue(type, out var factory) ? factory : null;
+
+    private static Int64 _missCount;
+
+    /// <summary>未命中次数。容器解析时若未命中生成工厂而回退反射，该计数递增，便于评估回退率</summary>
+    /// <remarks>NativeAOT 下回退反射构造可能因构造被裁剪而失败，该指标可提前暴露"生成器未覆盖"的调用点</remarks>
+    public static Int64 MissCount => Interlocked.Read(ref _missCount);
+
+    /// <summary>尝试获取类型工厂并记录未命中</summary>
+    /// <param name="type">实现类型</param>
+    /// <returns>工厂委托，未注册时返回 null</returns>
+    internal static Func<Object>? TryGetAndTrack(Type type)
+    {
+        if (_factories.TryGetValue(type, out var factory)) return factory;
+
+        Interlocked.Increment(ref _missCount);
+        return null;
+    }
     #endregion
 }
