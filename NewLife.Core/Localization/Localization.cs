@@ -39,7 +39,17 @@ public static partial class Localization
     #endregion
 
     #region 注册
-    /// <summary>注册本地化覆盖表。默认不覆盖已有译文，可同时注册新语言</summary>
+    /// <summary>注册本地化覆盖表</summary>
+    /// <param name="culture">语言。核心词表为 zh-Hans、en 等简化名时，zh-CN 会自动归一到 zh-Hans</param>
+    /// <param name="table">词条：键为待翻译的源文，值为目标语言译文</param>
+    /// <param name="overwrite">
+    /// 是否覆盖已有译文。默认 false，只补当前语言缺失的词条，已有译文保持不动；
+    /// 为 true 时本表优先，可覆盖核心词表与先前注册的同名译文（宿主自带词表覆盖组件词表时使用）。
+    /// </param>
+    /// <remarks>
+    /// 词条的键不一定是英文：核心代码以英文源文为主，实体显示名、菜单名、字段描述等元数据常用中文作源文，
+    /// 这类源文同样通过本方法登记英文或其它目标语言译文；未登记译文的源文在界面上原样显示。
+    /// </remarks>
     public static void Register(CultureInfo culture, IDictionary<String, String> table, Boolean overwrite = false)
     {
         if (culture == null) throw new ArgumentNullException(nameof(culture));
@@ -98,6 +108,7 @@ public static partial class Localization
         {
             if (item.Key.IsNullOrEmpty()) continue;
 
+            // 源文可能不是英文：只补缺时，核心词表同样视为已有，避免把缺译的源文硬塞成译文
             if (!overwrite && (result.ContainsKey(item.Key) || (builtin != null && builtin.ContainsKey(item.Key)))) continue;
 
             result[item.Key] = item.Value ?? String.Empty;
