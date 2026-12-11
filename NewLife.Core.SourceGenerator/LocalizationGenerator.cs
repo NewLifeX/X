@@ -178,7 +178,7 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
             tables[file.Culture] = table;
         }
 
-        // 应用默认覆盖，类库只补充新 key
+        // 应用（宿主）自带词表以“覆盖”注册，可修正组件词表；类库只补缺，避免组件盖掉宿主或被其它组件覆盖
         var overwrite = options.Overwrite ?? project.IsExecutable;
 
         var source = String.Equals(project.AssemblyName, "NewLife.Core", StringComparison.Ordinal)
@@ -370,7 +370,7 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
             sb.AppendLine("            foreach (var item in _tables)");
             sb.AppendLine("            {");
             sb.AppendLine("                // 不变全球化（InvariantGlobalization=true）下具名区域性不可用，跳过注册即可，运行时按英文回退");
-            sb.AppendLine("                // 应用默认覆盖 Core 同名译文；类库默认不覆盖，可用 MSBuild 属性 NewLifeLocalizationOverwrite 开启");
+            sb.AppendLine("                // 应用（宿主）自带词表覆盖式注册，可修正组件词表；类库只补缺，可用 MSBuild 属性 NewLifeLocalizationOverwrite 开启覆盖");
             sb.AppendLine($"                try {{ global::NewLife.Localization.Register(new CultureInfo(item.Key), item.Value, overwrite: {(overwrite ? "true" : "false")}); }}");
             sb.AppendLine("                catch (Exception ex) when (ex is CultureNotFoundException || ex is ArgumentException) { }");
             sb.AppendLine("            }");
@@ -386,7 +386,7 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
             sb.AppendLine("            foreach (var item in _tables)");
             sb.AppendLine("            {");
             sb.AppendLine("                // 不变全球化（InvariantGlobalization=true）下具名区域性不可用，跳过注册即可，运行时按英文回退");
-            sb.AppendLine("                // 应用默认覆盖 Core 同名译文；类库默认不覆盖，可用 MSBuild 属性 NewLifeLocalizationOverwrite 开启");
+            sb.AppendLine("                // 应用（宿主）自带词表覆盖式注册，可修正组件词表；类库只补缺，可用 MSBuild 属性 NewLifeLocalizationOverwrite 开启覆盖");
             sb.AppendLine($"                try {{ global::NewLife.Localization.Register(new CultureInfo(item.Key), item.Value, overwrite: {(overwrite ? "true" : "false")}); }}");
             sb.AppendLine("                catch (Exception ex) when (ex is CultureNotFoundException || ex is ArgumentException) { }");
             sb.AppendLine("            }");
