@@ -26,6 +26,8 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <WarningsAsErrors>CA2007</WarningsAsErrors>
     <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <!-- 允许在非 Windows 系统上编译 Windows 专属目标框架（本工程含 net*-windows；仅此工程需要，故不放在仓库级 props） -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
   <PropertyGroup>
     <PackageId>$(AssemblyName)</PackageId>
