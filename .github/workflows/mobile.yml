@@ -10,7 +10,6 @@ on:
       - 'Samples/Mobile.iOS/**'
       - 'NewLife.Core/**'
       - 'NewLife.Core.SourceGenerator/**'
-      - 'Directory.Build.props'
       - '.github/workflows/mobile.yml'
   pull_request:
     branches: [ '*' ]
@@ -21,7 +20,6 @@ on:
       - 'Samples/Mobile.iOS/**'
       - 'NewLife.Core/**'
       - 'NewLife.Core.SourceGenerator/**'
-      - 'Directory.Build.props'
       - '.github/workflows/mobile.yml'
   workflow_dispatch:
 
@@ -78,7 +76,6 @@ jobs:
           cache: true
           cache-dependency-path: |
             **/*.csproj
-            Directory.Build.props
       - name: Setup JDK 21
         # ubuntu-latest 预装 JDK 25，.NET Android 只认 JDK 21，不换会直接报
         # "Building with JDK version 25.0.5 is not supported"
@@ -131,7 +128,6 @@ jobs:
           cache: true
           cache-dependency-path: |
             **/*.csproj
-            Directory.Build.props
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Install iOS workload
