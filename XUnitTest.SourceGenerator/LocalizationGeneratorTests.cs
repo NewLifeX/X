@@ -76,11 +76,8 @@ public class LocalizationGeneratorTests
         // 极简编译环境：只有 .NET Framework 时代的 mscorlib（没有 ModuleInitializerAttribute），
         // 也没有 Core 引用。生成器不能生成“看不到的特性”对应的本地垫片（运行时不被识别，词表会静默不注册），
         // 应改为静态构造注册，保证运行时必然执行。
-        var mscorlib = System.IO.Directory
-            .GetFiles(@"C:\Windows\Microsoft.NET\Framework64", "mscorlib.dll", System.IO.SearchOption.AllDirectories)
-            .OrderByDescending(e => e)
-            .First();
-        var reference = MetadataReference.CreateFromFile(mscorlib);
+        var runtimeDir = System.IO.Path.GetDirectoryName(typeof(Object).Assembly.Location)!;
+        var reference = MetadataReference.CreateFromFile(System.IO.Path.Combine(runtimeDir, "System.Runtime.dll"));
         var (_, result) = GeneratorTestHost.RunWithReferences(
             new LocalizationGenerator(), "", "My.Component", new[] { reference },
             new[] { ("Locales/ja.yml", Yaml) });
@@ -92,6 +89,21 @@ public class LocalizationGeneratorTests
         // 关键：不生成标注，避免本地垫片被当作运行时可识别的特性
         Assert.DoesNotContain("[ModuleInitializer]\r\n", text);
         Assert.DoesNotContain("[ModuleInitializer]\n", text);
+    }
+
+    [Fact(DisplayName = "下游编译无程序集名：按声明的程序集名生成可访问的 L")]
+    public void DownstreamWithoutAssemblyName_StillGeneratesL()
+    {
+        var core = MetadataReference.CreateFromFile(typeof(NewLife.Localization).Assembly.Location);
+        var (output, result) = GeneratorTestHost.RunWithAdditionalTexts(
+            new LocalizationGenerator(), "", "", null,
+            new[] { ("Locales/ja.yml", Yaml) }, null, OutputKind.ConsoleApplication, core);
+
+        var text = Assert.Single(GeneratorTestHost.GetGeneratedSources(result)).Value;
+        Assert.Contains("namespace NewLife", text);
+        Assert.Contains("internal static class L", text);
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Id == "CS0122");
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Id == "CS0103");
     }
 
     [Fact(DisplayName = "下游引用 Core：仍生成自己命名空间的 L 快捷入口")]

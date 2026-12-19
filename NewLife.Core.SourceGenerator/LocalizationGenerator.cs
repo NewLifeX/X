@@ -40,11 +40,11 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
         var input = files.Collect()
             .Combine(context.CompilationProvider.Select(static (c, _) =>
             {
-                // 只认“本程序集源码里自带的 NewLife.L”。引用程序集里的 internal L 对下游本就不可见，
-                // 而 IVT（InternalsVisibleTo）会让 internal L 对特定下游可见；若按可见性跳过生成，这些下游将拿到空壳并触发 CS0436。
-                // 因此一律以“本程序集是否自带”为准，生成物再落到本程序集自己的命名空间，各归各家、互不相扰。
+                // 只认本程序集源码自带、可访问的 NewLife.L。编译器分阶段解析时，不能把后来递归解析到的引用程序集核心类型当成用户声明。
                 var ownL = c.GetTypeByMetadataName("NewLife.L");
                 var hasL = ownL != null && SymbolEqualityComparer.Default.Equals(ownL.ContainingAssembly, c.Assembly);
+                var isCore = String.Equals(c.AssemblyName, "NewLife.Core", StringComparison.Ordinal);
+                var isExecutable = c.Options.OutputKind is OutputKind.ConsoleApplication or OutputKind.WindowsApplication;
 
                 // 只有“当前编译可见”的 ModuleInitializerAttribute 才算可用。依赖包里 internal 的 polyfill 对下游不可见，
                 // 若误判为可用会生成 [ModuleInitializer] 并触发 CS0122。
@@ -59,8 +59,8 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
                 return new ProjectInfo(
                     c.AssemblyName,
                     hasModuleInitializer,
-                    hasL,
-                    c.Options.OutputKind is OutputKind.ConsoleApplication or OutputKind.WindowsApplication);
+                    hasL && !isCore,
+                    isExecutable);
             }))
             .Combine(context.AnalyzerConfigOptionsProvider.Select(static (p, _) => new BuildOptions(
                 p.GlobalOptions.TryGetValue("build_property.NewLifeLocalizationGenerateL", out var value)
@@ -396,8 +396,10 @@ public sealed class LocalizationGenerator : IIncrementalGenerator
         sb.AppendLine("}");
 
         // 快捷入口生成到本程序集自己的命名空间：各归各家，既不依赖 IVT，也不会与 Core 的 internal NewLife.L 撞名。
-        // 本程序集源码自带 NewLife.L、或显式关闭、或程序集名不能构成合法命名空间时跳过。
+        // 只有本程序集源码自带的可访问 NewLife.L 才阻止生成；编译器可能在需要时补齐引用程序集的原类型。
         var ns = skipL || project.HasL ? null : GetNamespace(project.AssemblyName);
+        if (ns == null && project.IsExecutable && !project.HasL)
+            ns = "NewLife";
         if (ns != null)
         {
             sb.AppendLine();
