@@ -110,9 +110,10 @@ if (Localization.Translate(Key, 7) != Expected)
     return 1;
 }
 
-if (L.T(Key, 7) != Expected)
+// 快捷入口生成在程序集自己的命名空间；程序集名为 Consumer，顶层语句所在的全局命名空间需全限定调用。
+if (Consumer.L.T(Key, 7) != Expected)
 {
-    Console.Error.WriteLine("L.T mismatch: " + L.T(Key, 7));
+    Console.Error.WriteLine("L.T mismatch: " + Consumer.L.T(Key, 7));
     return 1;
 }
 
