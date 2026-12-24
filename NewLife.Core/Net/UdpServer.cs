@@ -297,39 +297,37 @@ public class UdpServer : SessionBase, ISocketServer, ILogFeature
             // 若此时仍有 IOCP 线程执行 OnReceive → Send，会触发 NullReferenceException 或 throw。
             // 静默返回 -1 代替 throw，避免关闭期间产生无意义的错误日志。
             if (Client is not { } sock) return -1;
-            lock (_sendLock)
+            // 每个数据报由内核原子送出，Socket 支持多线程同时发送，无需加锁串行化
+            if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
             {
-                if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
-                {
-                    if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, pk.ToHex(LogDataLength));
+                if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, pk.ToHex(LogDataLength));
 
-                    if (count == 0)
-                        rs = sock.Send(Pool.Empty);
-                    else if (pk.Next == null && pk.TryGetArray(out var segment))
-                        rs = sock.Send(segment.Array!, segment.Offset, segment.Count, SocketFlags.None);
+                if (count == 0)
+                    rs = sock.Send(Pool.Empty);
+                else if (pk.Next == null && pk.TryGetArray(out var segment))
+                    rs = sock.Send(segment.Array!, segment.Offset, segment.Count, SocketFlags.None);
 #if NETCOREAPP || NETSTANDARD2_1
-                    else if (pk.TryGetSpan(out var data))
-                        rs = sock.Send(data);
+                else if (pk.TryGetSpan(out var data))
+                    rs = sock.Send(data);
 #endif
-                    else
-                        rs = sock.Send(pk.ToSegments(), SocketFlags.None);
-                }
                 else
-                {
-                    sock.CheckBroadcast(remote.Address);
-                    if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, pk.ToHex(LogDataLength), remote);
+                    rs = sock.Send(pk.ToSegments(), SocketFlags.None);
+            }
+            else
+            {
+                sock.CheckBroadcast(remote.Address);
+                if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, pk.ToHex(LogDataLength), remote);
 
-                    if (count == 0)
-                        rs = sock.SendTo(Pool.Empty, remote);
-                    else if (pk.Next == null && pk.TryGetArray(out var segment))
-                        rs = sock.SendTo(segment.Array!, segment.Offset, segment.Count, SocketFlags.None, remote);
+                if (count == 0)
+                    rs = sock.SendTo(Pool.Empty, remote);
+                else if (pk.Next == null && pk.TryGetArray(out var segment))
+                    rs = sock.SendTo(segment.Array!, segment.Offset, segment.Count, SocketFlags.None, remote);
 #if NET6_0_OR_GREATER
-                    else if (pk.TryGetSpan(out var data))
-                        rs = sock.SendTo(data, remote);
+                else if (pk.TryGetSpan(out var data))
+                    rs = sock.SendTo(data, remote);
 #endif
-                    else
-                        rs = sock.SendTo(pk.ToArray(), 0, count, SocketFlags.None, remote);
-                }
+                else
+                    rs = sock.SendTo(pk.ToArray(), 0, count, SocketFlags.None, remote);
             }
 
             return rs;
@@ -368,21 +366,18 @@ public class UdpServer : SessionBase, ISocketServer, ILogFeature
             var rs = 0;
             // 服务端关闭时 Client 先被置 null，静默返回 -1 代替 throw
             if (Client is not { } sock) return -1;
-            lock (_sendLock)
+            if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
             {
-                if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
-                {
-                    if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, data.Array.ToHex(data.Offset, logCount));
+                if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, data.Array.ToHex(data.Offset, logCount));
 
-                    rs = sock.Send(data.Array!, data.Offset, data.Count, SocketFlags.None);
-                }
-                else
-                {
-                    sock.CheckBroadcast(remote.Address);
-                    if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, data.Array.ToHex(data.Offset, logCount), remote);
+                rs = sock.Send(data.Array!, data.Offset, data.Count, SocketFlags.None);
+            }
+            else
+            {
+                sock.CheckBroadcast(remote.Address);
+                if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, data.Array.ToHex(data.Offset, logCount), remote);
 
-                    rs = sock.SendTo(data.Array!, data.Offset, data.Count, SocketFlags.None, remote);
-                }
+                rs = sock.SendTo(data.Array!, data.Offset, data.Count, SocketFlags.None, remote);
             }
 
             return rs;
@@ -411,29 +406,26 @@ public class UdpServer : SessionBase, ISocketServer, ILogFeature
             var rs = 0;
             // 服务端关闭时 Client 先被置 null，静默返回 -1 代替 throw
             if (Client is not { } sock) return -1;
-            lock (_sendLock)
+            if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
             {
-                if (IsConnected(sock) && !sock.EnableBroadcast && IsConnectedTarget(remote))
-                {
-                    if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, data.ToHex(LogDataLength));
+                if (Log.Enable && LogSend) WriteLog("Send [{0}]: {1}", count, data.ToHex(LogDataLength));
 
 #if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
-                    rs = sock.Send(data, SocketFlags.None);
+                rs = sock.Send(data, SocketFlags.None);
 #else
-                    rs = sock.Send(data.ToArray(), SocketFlags.None);
+                rs = sock.Send(data.ToArray(), SocketFlags.None);
 #endif
-                }
-                else
-                {
-                    sock.CheckBroadcast(remote.Address);
-                    if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, data.ToHex(LogDataLength), remote);
+            }
+            else
+            {
+                sock.CheckBroadcast(remote.Address);
+                if (Log.Enable && LogSend) WriteLog("Send {2} [{0}]: {1}", count, data.ToHex(LogDataLength), remote);
 
 #if NET6_0_OR_GREATER
-                    rs = sock.SendTo(data, SocketFlags.None, remote);
+                rs = sock.SendTo(data, SocketFlags.None, remote);
 #else
-                    rs = sock.SendTo(data.ToArray(), SocketFlags.None, remote);
+                rs = sock.SendTo(data.ToArray(), SocketFlags.None, remote);
 #endif
-                }
             }
 
             return rs;
@@ -638,9 +630,6 @@ public class UdpServer : SessionBase, ISocketServer, ILogFeature
     // 广播会话按端口索引。并发字典：无锁快路径读取与加锁写入并存，普通字典会在并发读写时损坏结构
     // 派生索引：与 _Sessions 同源同销（同一个 OnDisposed 回调里移除），会话是否存在仍以 _Sessions 为准
     private readonly ConcurrentDictionary<Int32, ISocketSession> _broadcasts = [];
-
-    /// <summary>发送锁。同一监听Socket上的所有发送（含各 UdpSession）均经此串行化；不用 Socket 实例作锁，避免外部代码对同一对象加锁导致死锁</summary>
-    private readonly Object _sendLock = new();
 
     /// <summary>惰性打开锁。首个数据报可能来自不同端点、由多个 IOCP 线程并发进入，用于把打开收敛为一次</summary>
     private readonly Object _openLock = new();
