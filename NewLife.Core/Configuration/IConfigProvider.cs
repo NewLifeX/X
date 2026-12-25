@@ -117,10 +117,10 @@ public abstract class ConfigProvider : DisposeBase, IConfigProvider
     }
 
     /// <summary>已使用的键（一次会话内访问过的键）</summary>
-    public ICollection<String> UsedKeys { get; } = new HashSet<String>();
+    public ICollection<String> UsedKeys { get; } = new TrackedKeyCollection();
 
     /// <summary>缺失的键（访问时未命中的键）</summary>
-    public ICollection<String> MissedKeys { get; } = new HashSet<String>();
+    public ICollection<String> MissedKeys { get; } = new TrackedKeyCollection();
 
     /// <summary>返回获取配置的委托</summary>
     public virtual GetConfigCallback GetConfig => key => Find(key, false)?.Value;
@@ -172,12 +172,45 @@ public abstract class ConfigProvider : DisposeBase, IConfigProvider
 
     internal void UseKey(String key)
     {
-        if (!key.IsNullOrEmpty() && !UsedKeys.Contains(key)) UsedKeys.Add(key);
+        if (!key.IsNullOrEmpty()) UsedKeys.Add(key);
     }
 
     internal void MissKey(String key)
     {
-        if (!key.IsNullOrEmpty() && !MissedKeys.Contains(key)) MissedKeys.Add(key);
+        if (!key.IsNullOrEmpty()) MissedKeys.Add(key);
+    }
+
+    private sealed class TrackedKeyCollection : ICollection<String>
+    {
+        private readonly Object _gate = new();
+        private readonly HashSet<String> _keys = new();
+
+        public Int32 Count { get { lock (_gate) return _keys.Count; } }
+
+        public Boolean IsReadOnly => false;
+
+        public void Add(String item) { lock (_gate) _keys.Add(item); }
+
+        public void Clear() { lock (_gate) _keys.Clear(); }
+
+        public Boolean Contains(String item) { lock (_gate) return _keys.Contains(item); }
+
+        public void CopyTo(String[] array, Int32 arrayIndex) { lock (_gate) _keys.CopyTo(array, arrayIndex); }
+
+        public Boolean Remove(String item) { lock (_gate) return _keys.Remove(item); }
+
+        public IEnumerator<String> GetEnumerator()
+        {
+            String[] snapshot;
+            lock (_gate)
+            {
+                snapshot = new String[_keys.Count];
+                _keys.CopyTo(snapshot);
+            }
+            return ((IEnumerable<String>)snapshot).GetEnumerator();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     /// <summary>初始化提供者</summary>
