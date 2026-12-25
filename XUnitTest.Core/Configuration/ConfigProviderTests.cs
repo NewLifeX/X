@@ -8,6 +8,50 @@ namespace XUnitTest.Configuration;
 
 public class ConfigProviderTests
 {
+    private sealed class MemoryConfigProvider : ConfigProvider { }
+
+    [Fact(DisplayName = "配置键统计可在并行查询和上报时安全访问")]
+    public void KeyTracking_ConcurrentLookupAndEnumeration()
+    {
+        using var provider = new MemoryConfigProvider();
+        provider["present"] = "value";
+        provider.UsedKeys.Clear();
+
+        Parallel.For(0, 512, i =>
+        {
+            Assert.Equal("value", provider["present"]);
+            Assert.Null(provider.GetSection($"missing-{i}"));
+            _ = provider.UsedKeys.Join();
+            _ = provider.MissedKeys.Join();
+        });
+
+        Assert.Equal(513, provider.UsedKeys.Count);
+        Assert.Equal(512, provider.MissedKeys.Count);
+        Assert.Contains("present", provider.UsedKeys);
+        Assert.DoesNotContain("present", provider.MissedKeys);
+        for (var i = 0; i < 512; i++)
+        {
+            Assert.Contains($"missing-{i}", provider.UsedKeys);
+            Assert.Contains($"missing-{i}", provider.MissedKeys);
+        }
+    }
+
+    [Fact(DisplayName = "配置键集合的枚举不受后续写入影响")]
+    public void KeyTracking_EnumeratorUsesSnapshot()
+    {
+        using var provider = new MemoryConfigProvider();
+        foreach (var keys in new[] { provider.UsedKeys, provider.MissedKeys })
+        {
+            keys.Add("original");
+            using var enumerator = keys.GetEnumerator();
+            keys.Add("later");
+            Assert.True(enumerator.MoveNext());
+            Assert.Equal("original", enumerator.Current);
+            Assert.False(enumerator.MoveNext());
+            Assert.Contains("later", keys);
+        }
+    }
+
     [Fact]
     public void Test1()
     {
